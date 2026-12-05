@@ -27,6 +27,15 @@ function fixture() {
 }
 const tokenResponse = () => new Response(JSON.stringify({ accessToken: "fixture-token", expireIn: 7200 }), {status: 200});
 async function queued() { const f = fixture(); await queueDingTalkDelivery(f.env, { signalId: "x:p" }, now); return f; }
+const decemberConfirmation = {
+  event_type: 'explicit_reset', reset_mode: 'hard_reset', source_tier: 'A1', author: 'thsottiaux',
+  text: 'Took a while longer to propagate, but all done. Tomorrow, we reset again. Will just say that it will by by EOD and not a specific time to give a little more flexibility. https://t.co/YlY499vyGJ',
+  created_at: '2026-12-02T04:44:12.000Z', url: 'https://x.com/thsottiaux/status/2127987172976529572', effective_time: null,
+};
+const decemberReview = {
+  title_zh: 'Tibo 确认重置完成并预告明日再次重置',
+  summary_zh: '本轮重置已完成，Tibo 预告下一轮会在原帖所说的明天结束前进行。',
+};
 const rpc = result => new Response(JSON.stringify({jsonrpc:'2.0',id:1,result:{content:[{type:'text',text:JSON.stringify({success:true,result})}]}}));
 async function personalFixture() {
   const f=fixture();f.env.DINGTALK_MODE='personal_ding';f.env.DINGTALK_TEST_GROUP_ID='isolated-test-group';
@@ -210,6 +219,55 @@ describe("durable cloud DingTalk delivery", () => {
     expect(payload.isAtAll).toBe(true);
     expect(JSON.parse(payload.msgParam).content).toContain('原文节选 · @tibo');
     expect(JSON.parse(payload.msgParam).content).not.toContain('scheduled_reset');
+  });
+  it('puts both December 2 updates at the top of the queued app DING and group message', async () => {
+    const {env,sqlite}=await personalFixture();
+    const sample=decemberConfirmation;
+    sqlite.prepare("UPDATE posts SET author=?,text=?,created_at=?,url=? WHERE post_id='p'")
+      .run(sample.author,sample.text,sample.created_at,sample.url);
+    sqlite.prepare("UPDATE signals SET event_type='explicit_reset' WHERE post_id='p'").run();
+    sqlite.prepare("INSERT INTO model_reviews(post_id,status,next_attempt_at,result_json) VALUES ('p','complete',?,?)")
+      .run(sample.created_at,JSON.stringify(decemberReview));
+    await queueDingTalkDelivery(env,{signalId:'x:p'},sample.created_at);
+    const fetch=vi.fn().mockResolvedValueOnce(rpc({hasMore:false,list:[{openDingtalkId:'self'}]}))
+      .mockResolvedValueOnce(rpc({openDingId:'dual-update-ding'}))
+      .mockResolvedValueOnce(rpc({openMessageId:'dual-update-group'}));
+    vi.stubGlobal('fetch',fetch);
+    expect(await processDingTalkDeliveries(env,'2026-12-02T04:50:12.010Z')).toEqual({sent:1,failed:0});
+    const calls=fetch.mock.calls.map(([,request])=>JSON.parse(request.body).params.arguments);
+    const content=calls[1].content;
+    expect(content.split('\n\n').slice(0,3)).toEqual([
+      'Codex 重置｜本轮已完成，预告「明天」再重置',
+      '✅ 本轮 · Tibo 确认于 2026/12/02 12:44（北京时间）\n📅 下一轮 · 原帖预告「明天」结束前再重置一次，时区和具体时刻未公布。',
+      '原文节选 · @thsottiaux：\n> Took a while longer to propagate, but all done. Tomorrow, we reset again. …',
+    ]);
+    expect(JSON.parse(calls[2].content).text).toBe(`<@all>\n${content}`);
+    expect(content.match(/https?:\/\/\S+/g)).toEqual(['https://codex-reset-watcher.weican16hit.workers.dev/',sample.url]);
+    expect(await processDingTalkDeliveries(env,'2026-12-02T04:51:12.010Z')).toEqual({sent:0,failed:0});
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+  it('leads with the completed web review for ordinary previews', async () => {
+    const {env,sqlite}=await queued();
+    sqlite.prepare("INSERT INTO model_reviews(post_id,status,next_attempt_at,result_json) VALUES ('p','complete',?,?)")
+      .run(now,JSON.stringify({title_zh:'Tibo 预告新一轮重置',summary_zh:'Tibo 宣布即将重置 Codex 使用额度。'}));
+    const fetch=vi.fn().mockResolvedValueOnce(tokenResponse()).mockResolvedValueOnce(new Response('{"processQueryKey":"reviewed-copy"}'));
+    vi.stubGlobal('fetch',fetch);
+    expect(await processDingTalkDeliveries(env,now)).toEqual({sent:1,failed:0});
+    const content=JSON.parse(JSON.parse(fetch.mock.calls[1][1].body).msgParam).content;
+    expect(content).toMatch(/^Tibo 预告新一轮重置\n\nTibo 宣布即将重置 Codex 使用额度。/);
+    expect(content).toContain('原文节选 · @tibo：\n> reset announced');
+    expect(content).not.toContain('本轮重置已完成');
+  });
+  it.each([
+    {...decemberConfirmation, source_tier:'C'},
+    {...decemberConfirmation, text:'All done. Tomorrow, we reset again by EOD PST.'},
+    {...decemberConfirmation, text:'All done. Tomorrow, we reset again by EOD if capacity allows.'},
+    {...decemberConfirmation, text:'All done. Tomorrow, we reset again by EOD?'},
+  ])('only extracts unqualified first-party follow-up deadlines from the source: $text ($source_tier)', row => {
+    const review={title_zh:'Codex 重置动态',summary_zh:'请查看原帖中的更新。'};
+    const content=dingTalkContent(row,review);
+    expect(content).toMatch(/^Codex 重置动态\n\n请查看原帖中的更新。/);
+    expect(content).not.toContain('原帖未注明时区');
   });
   it("sends a queued natural alert after review, without replaying review-only history", async () => {
     const {env,sqlite}=await queued();

@@ -118,7 +118,24 @@ interface Row {
   author: string; text: string; url: string; effective_time: string | null; created_at: string;
 }
 
-export function dingTalkContent(row: Omit<Row, "id" | "attempts">, personalDing = false): string {
+interface ReviewedCopy {
+  title_zh: string | null;
+  summary_zh: string | null;
+}
+
+function hasNextDayResetByEndOfDay(text: string): boolean {
+  const announcement = /(?:^|[.!]\s+)(?:tomorrow,?\s+we(?:'ll| will)? reset again|we(?:'ll| will) reset again tomorrow)/i;
+  const deadline = /^(?:\s+by\s+|\.\s*(?:will just say that it will|it will)\s+(?:be |by )?by\s+)(?:eod|(?:the\s+)?end of (?:the\s+)?day)\b/i;
+  const end = /^(?:\s+and not a specific time(?: to give a little more flexibility)?)?[.!]?\s*$/i;
+  const normalized = text.replace(/[’]/g, "'").replace(/https?:\/\/\S+/gi, '').trim();
+  const match = announcement.exec(normalized);
+  if (!match) return false;
+  const tail = normalized.slice(match.index + match[0].length);
+  const time = deadline.exec(tail);
+  return Boolean(time && end.test(tail.slice(time[0].length)));
+}
+
+export function dingTalkContent(row: Omit<Row, "id" | "attempts">, review?: ReviewedCopy): string {
   const timing = resetTiming(row);
   const title = timing.phase === 'scheduled' ? row.reset_mode === 'banked_reset' ? 'Codex 可储存重置预告' : 'Codex 重置预告'
     : timing.phase === 'confirmed' ? row.reset_mode === 'banked_reset' ? 'Codex 重置卡已公布' : 'Codex 重置已确认' : 'Codex 有新消息';
@@ -135,11 +152,39 @@ export function dingTalkContent(row: Omit<Row, "id" | "attempts">, personalDing 
     : timing.phase === 'confirmed' ? '可以去看看你的 Codex 额度是否到账了。'
     : timing.phase === 'scheduled' ? '有计划好的任务，可以提前安排起来。' : '有新线索，点开原文看看。';
   // Keep one canonical source link, even when the quoted post contains t.co links.
-  // The stored source text remains unchanged; this only shortens the notice excerpt.
   const original = row.text.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
     .replace(/https?:\/\/\S+/gi,'').trim();
-  const quote = (original.length > 1000 ? original.slice(0,997) + '…' : original).split('\n').map(line=>`> ${line}`).join('\n');
-  return `${title}\n\n查看雷达：${WATCHER_URL}\n\n时间：${format(row.created_at)}${timing.phase === 'confirmed' ? ' · 确认公告' : ' · 原帖发布'}${time ? '\n'+time : ''}\n\n原文节选 · @${row.author}：\n${quote}\n\n${action}\n\n${row.url}`;
+  const sourceExcerpt = (text: string) => `原文节选 · @${row.author}：\n${text.split('\n').map(line => `> ${line}`).join('\n')}`;
+  if (review) {
+    // Only an explicit follow-up in a first-party confirmation can enter this
+    // format. A relative day without a time zone stays in the author's words.
+    const links = `查看雷达：${WATCHER_URL}\n原帖：${row.url}`;
+    const limit = 140;
+    const characters = Array.from(original);
+    const prefix = characters.slice(0, limit).join('');
+    const sentence = prefix.match(/^[\s\S]*(?:[。！？]|[.!?](?=\s|$))/)?.[0];
+    const excerpt = sourceExcerpt(characters.length > limit ? `${(sentence ?? prefix).trimEnd()} …` : original);
+    if (timing.phase === 'confirmed' && hasNextDayResetByEndOfDay(row.text)) {
+      const completed = row.reset_mode === 'banked_reset' ? '重置卡已公布' : '本轮已完成';
+      const source = row.author.toLowerCase() === 'thsottiaux' ? 'Tibo' : `@${row.author}`;
+      const confirmation = `✅ 本轮 · ${source} 确认于 ${format(row.created_at)}${timing.reset_at ? '\n' + time : ''}`;
+      const announcement = '📅 下一轮 · 原帖预告「明天」结束前再重置一次，时区和具体时刻未公布。';
+      return [
+        `Codex 重置｜${completed}，预告「明天」再重置`,
+        `${confirmation}\n${announcement}`,
+        excerpt,
+        row.reset_mode === 'banked_reset' ? action : '个人额度可在 Codex Usage 查看。',
+        links,
+      ].join('\n\n');
+    }
+    if (review.title_zh?.trim() && review.summary_zh?.trim()) {
+      const resetTerms = (copy: string) => copy.trim().replace(/银行(?:化|额度)?重置(?:（banked reset）)?|\bbanked reset\b/gi, '可储存重置');
+      const published = `${timing.phase === 'confirmed' ? '确认公告' : '原帖发布'}：${format(row.created_at)}`;
+      return [resetTerms(review.title_zh), resetTerms(review.summary_zh), [published, time].filter(Boolean).join('\n'), excerpt, action, links].join('\n\n');
+    }
+  }
+  const excerpt = sourceExcerpt(original.length > 1000 ? original.slice(0, 997) + '…' : original);
+  return `${title}\n\n查看雷达：${WATCHER_URL}\n\n时间：${format(row.created_at)}${timing.phase === 'confirmed' ? ' · 确认公告' : ' · 原帖发布'}${time ? '\n'+time : ''}\n\n${excerpt}\n\n${action}\n\n${row.url}`;
 }
 
 export async function processDingTalkDeliveries(env: Env, now = new Date().toISOString()): Promise<{ sent: number; failed: number }> {
@@ -150,16 +195,18 @@ export async function processDingTalkDeliveries(env: Env, now = new Date().toISO
   await env.DB.prepare(`UPDATE deliveries SET status='unknown', last_error='Interrupted send; manual reconciliation required'
     WHERE channel='dingtalk' AND status='sending' AND next_attempt_at < ?`).bind(cutoff).run();
   const destination = await dingTalkDestination(env);
-  const { results } = await env.DB.prepare(`SELECT d.id,d.attempts,s.event_type,s.reset_mode,s.effective_time,p.author,p.text,p.url,p.source_tier,p.created_at
+  const { results } = await env.DB.prepare(`SELECT d.id,d.attempts,s.event_type,s.reset_mode,s.effective_time,p.author,p.text,p.url,p.source_tier,p.created_at,
+    json_extract(r.result_json, '$.title_zh') AS title_zh, json_extract(r.result_json, '$.summary_zh') AS summary_zh
     FROM deliveries d JOIN signals s ON s.signal_id=d.signal_id JOIN posts p ON p.post_id=s.post_id
+    LEFT JOIN model_reviews r ON r.post_id=p.post_id AND r.status='complete'
     WHERE d.channel='dingtalk' AND d.destination_hash=? AND d.status='pending' AND d.next_attempt_at<=?
-    AND s.should_notify=1 AND s.superseded_by_post_id IS NULL ORDER BY d.created_at LIMIT 10`).bind(destination, now).all<Row>();
+    AND s.should_notify=1 AND s.superseded_by_post_id IS NULL ORDER BY d.created_at LIMIT 10`).bind(destination, now).all<Row & ReviewedCopy>();
   for (const row of results) {
     const claim = await env.DB.prepare(`UPDATE deliveries SET status='sending',attempts=attempts+1,next_attempt_at=?
       WHERE id=? AND status='pending'`).bind(now, row.id).run();
     if (!claim.meta.changes) continue;
     let receipt: string;
-    try { receipt = await sendDingTalk(env, dingTalkContent(row,env.DINGTALK_MODE==='personal_ding'),`signal-${row.id}`); }
+    try { receipt = await sendDingTalk(env, dingTalkContent(row, row),`signal-${row.id}`); }
     catch (error) {
       const attempts = row.attempts + 1;
       const state = error instanceof DeliveryError ? error.state : "unknown";
@@ -198,7 +245,7 @@ export async function testDingTalk(env: Env, key: string): Promise<Record<string
     if(personal&&!env.DINGTALK_TEST_GROUP_ID)throw new DeliveryError('An isolated DING test group is required','failed');
     if (!env.DINGTALK_TEST_GROUP_ID || env.DINGTALK_TEST_GROUP_ID === env.DINGTALK_GROUP_ID) throw new DeliveryError('An isolated test group distinct from production is required','failed');
     const mockRow = {event_type:'scheduled_reset',reset_mode:'banked_reset',source_tier:'A1',author:'thsottiaux',text:'Next two days will be resets… banked…',url:'https://x.com/thsottiaux/status/2116405414921384099',effective_time:null,created_at:'2026-10-31T05:42:26.000Z'};
-    const content=`【测试群专用 · 历史样例，不是新公告】\n${dingTalkContent(mockRow, personal)}`;
+    const content=`【测试群专用 · 历史样例，不是新公告】\n${dingTalkContent(mockRow)}`;
     const receipt = await sendDingTalk(env,content,`test-${key}`,env.DINGTALK_TEST_GROUP_ID);
     result = { status: "sent", runtime:'cloudflare_worker', provider_receipt: receipt, channel: personal?'personal_app_ding':'dingtalk_group_message', true_ding: personal, mentions_all_requested: true, mention_delivery_verified: false };
   } catch (error) { result = { status: error instanceof DeliveryError ? error.state : "unknown", error: error instanceof DeliveryError ? error.message : "Unknown result" }; }
