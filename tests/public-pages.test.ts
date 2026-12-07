@@ -104,6 +104,21 @@ it('uses first-party source health even when notifications are degraded', () => 
   expect(sourceHealth(true)({live})).toBe('stale');
 });
 
+it('shows an alert on the homepage only when DingTalk needs attention', () => {
+  const nodes = new Map(['#health-dot', '#health-label', '#notification-capability'].map(id => [id, {className:'',textContent:''}]));
+  const render = new Function('PAGES_SNAPSHOT','ENGLISH','ui','document',
+    app.slice(app.indexOf('function sourceHealth('), app.indexOf('function renderCurrent(')) + '; return renderHealth;')(
+    false, false, (zh: string) => zh, {querySelector:(id: string) => nodes.get(id)},
+  );
+  const live = {source_status:'healthy',overall:'degraded',qq:{status:'degraded'},dingtalk:{status:'healthy'}};
+  render({live});
+  expect(nodes.get('#health-label')?.textContent).toBe('动态已更新');
+  expect(nodes.get('#health-dot')?.className).toBe('status-dot healthy');
+  render({live:{...live,dingtalk:{status:'healthy',session:{status:'degraded'}}}});
+  expect(nodes.get('#health-label')?.textContent).toBe('动态已更新 · 钉钉提醒异常');
+  expect(nodes.get('#health-dot')?.className).toBe('status-dot degraded');
+});
+
 it('keeps an official event anchor visible during a flood of delivery reports',()=>{
   const select=new Function('monitorRelevant',app.slice(app.indexOf('function monitorSignals('),app.indexOf('function signalLevel('))+'; return monitorSignals;')(()=>true);
   const signals=Array.from({length:80},(_,i)=>({post_id:String(i),created_at:'2026-09-08T02:00:00Z',source_tier:'D'}));

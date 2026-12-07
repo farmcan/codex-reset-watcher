@@ -291,22 +291,26 @@ function sourceHealth(status) {
   return status.live.source_status || (status.live.overall === "degraded" ? "healthy" : status.live.overall) || "initializing";
 }
 
+function dingTalkNeedsAttention(ding) {
+  return ding?.status === "degraded" || ding?.session?.status === "degraded";
+}
+
 function renderHealth(status) {
   const health = sourceHealth(status);
-  const alertsDegraded = status.live.overall === "degraded";
+  const dingDegraded = dingTalkNeedsAttention(status.live.dingtalk);
   const dot = document.querySelector("#health-dot");
-  dot.className = `status-dot ${health === "healthy" && alertsDegraded ? "degraded" : health}`;
+  dot.className = `status-dot ${health === "healthy" && dingDegraded ? "degraded" : health}`;
   const labels = ENGLISH
     ? { healthy: "Up to date", initializing: "Preparing updates", stale: "Updates delayed", down: "Updates unavailable" }
     : { healthy: "动态已更新", initializing: "正在准备动态", stale: "更新延迟", down: "暂时无法获取动态" };
   const prefix = PAGES_SNAPSHOT ? ui("备用快照 · ", "Snapshot · ") : "";
-  const alertNote = alertsDegraded ? ui(" · 部分提醒异常", " · Some alerts need attention") : "";
+  const alertNote = dingDegraded ? ui(" · 钉钉提醒异常", " · DingTalk alerts need attention") : "";
   const polledAt = status.live.official_last_success_at
     ? ui(` · 更新于 ${formatTime(status.live.official_last_success_at)}`, ` · updated ${formatTime(status.live.official_last_success_at)}`) : "";
   document.querySelector("#health-label").textContent = `${prefix}${labels[health] || ui("状态未知", "Status unknown")}${alertNote}${polledAt}`;
   const capability = document.querySelector("#notification-capability");
-  if (capability) capability.textContent = alertsDegraded
-    ? ui("部分提醒暂有异常，可查看下方运行状态。", "Some alerts need attention. See system status below.")
+  if (capability) capability.textContent = dingDegraded
+    ? ui("钉钉提醒暂有异常，可查看下方运行状态。", "DingTalk alerts need attention. See system status below.")
     : ui("重置有消息，钉钉 / 飞书 / QQ 提醒。", "Reset news, straight to DingTalk, Feishu or QQ.");
 
 }
@@ -936,7 +940,7 @@ function renderSystem(status) {
   const official = (status.live.sources || []).find((source) => source.name === "official-first-party") || {};
   const review = status.live.model_review || {};
   const ding = status.live.dingtalk || {};
-  const dingLabel = ding.status === "degraded" || ding.session?.status === "degraded" ? ui("通知异常", "Delivery needs attention")
+  const dingLabel = dingTalkNeedsAttention(ding) ? ui("通知异常", "Delivery needs attention")
     : !ding.configured ? ui("未配置", "Not configured")
     : ding.true_ding ? ui("云端应用内 DING", "Cloud app DING") : ui("云端群消息", "Cloud group messages");
   const cards = [
