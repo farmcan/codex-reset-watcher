@@ -179,20 +179,23 @@ function collapseResetCandidates(candidates) {
   return eventStarts.at(-1) || null;
 }
 
+function isOfficialResetCompletion(signal) {
+  return !signal.superseded_by_post_id && signal.event_type === "explicit_reset"
+    && ["A1", "A2"].includes(signal.source_tier) && ["hard_reset", "unknown"].includes(signal.reset_mode);
+}
+
 function latestConfirmedReset(status, history, kind = null) {
   const candidates = [];
   (status.live.signals || []).forEach((signal) => {
-    const isHardConfirmation = signal.event_type === "explicit_reset"
-      && signal.reset_mode === "hard_reset"
-      && String(signal.source_tier || "").startsWith("A");
+    const isOfficialCompletion = isOfficialResetCompletion(signal);
     const isBankedObservation = signal.event_type === "community_observation"
       && signal.reset_mode === "banked_reset"
       && signal.evidence_basis === "account_observation";
-    if (!isHardConfirmation && !isBankedObservation) return;
+    if (!isOfficialCompletion && !isBankedObservation) return;
     if (kind && signal.reset_mode !== kind) return;
     const timestamp = Date.parse(signal.reset_timing?.reset_at || signal.created_at);
     if (Number.isFinite(timestamp) && timestamp <= Date.now()) {
-      candidates.push({ timestamp, kind: signal.reset_mode, basis: isHardConfirmation ? "first_party" : "account_observation" });
+      candidates.push({ timestamp, kind: signal.reset_mode, basis: isOfficialCompletion ? "first_party" : "account_observation" });
     }
   });
   (history.events || []).forEach((event) => {
@@ -247,7 +250,8 @@ function renderResetClock(status, history) {
   card.className = "reset-clock";
   const resetKind = resetEvent.kind === "banked_reset"
     ? ui("可储存重置卡到账", "banked reset delivered")
-    : ui("全局全量重置", "global hard reset");
+    : resetEvent.kind === "hard_reset" ? ui("全局全量重置", "global hard reset")
+      : ui("原帖未说明重置类型", "reset type unspecified");
   anchor.textContent = ui(`上次确认：${formatTime(new Date(resetAt).toISOString(), true)} · ${resetKind}`, `Last confirmed: ${formatTime(new Date(resetAt).toISOString(), true)} · ${resetKind}`);
   if (resetEvent.basis === "first_party") anchor.textContent += ui(" · 据确认公告计时，精确执行时刻见下方", " · Clock uses the confirmation post; see rollout timing below");
   const hardResetAge = latestHardResetAt ? formatDuration((Date.now() - latestHardResetAt) / 60_000) : null;
@@ -280,23 +284,29 @@ function renderResetClock(status, history) {
   resetClockTimer = window.setInterval(update, 1000);
 }
 
-function renderHealth(status) {
+function sourceHealth(status) {
   const snapshotAgeMs = PAGES_SNAPSHOT ? Date.now() - Date.parse(status.live.generated_at) : 0;
-  const health = PAGES_SNAPSHOT && snapshotAgeMs > 20 * 60_000 ? "stale" : status.live.overall || "initializing";
+  if (PAGES_SNAPSHOT && snapshotAgeMs > 20 * 60_000) return "stale";
+  // Older snapshots only expose overall; the API uses degraded for alert issues after a successful source check.
+  return status.live.source_status || (status.live.overall === "degraded" ? "healthy" : status.live.overall) || "initializing";
+}
+
+function renderHealth(status) {
+  const health = sourceHealth(status);
+  const alertsDegraded = status.live.overall === "degraded";
   const dot = document.querySelector("#health-dot");
-  dot.className = `status-dot ${health}`;
+  dot.className = `status-dot ${health === "healthy" && alertsDegraded ? "degraded" : health}`;
   const labels = ENGLISH
-    ? { healthy: "Up to date", degraded: "Alerts need attention", initializing: "Preparing updates", stale: "Updates delayed", down: "Updates unavailable" }
-    : { healthy: "动态已更新", degraded: "提醒服务异常", initializing: "正在准备动态", stale: "更新延迟", down: "暂时无法获取动态" };
+    ? { healthy: "Up to date", initializing: "Preparing updates", stale: "Updates delayed", down: "Updates unavailable" }
+    : { healthy: "动态已更新", initializing: "正在准备动态", stale: "更新延迟", down: "暂时无法获取动态" };
   const prefix = PAGES_SNAPSHOT ? ui("备用快照 · ", "Snapshot · ") : "";
+  const alertNote = alertsDegraded ? ui(" · 部分提醒异常", " · Some alerts need attention") : "";
   const polledAt = status.live.official_last_success_at
     ? ui(` · 更新于 ${formatTime(status.live.official_last_success_at)}`, ` · updated ${formatTime(status.live.official_last_success_at)}`) : "";
-  document.querySelector("#health-label").textContent = `${prefix}${labels[health] || ui("状态未知", "Status unknown")}${polledAt}`;
-  const ding = status.live.dingtalk;
+  document.querySelector("#health-label").textContent = `${prefix}${labels[health] || ui("状态未知", "Status unknown")}${alertNote}${polledAt}`;
   const capability = document.querySelector("#notification-capability");
-  const deliveryIssues = ding?.status === "degraded" || ding?.session?.status === "degraded";
-  if (capability) capability.textContent = deliveryIssues
-    ? ui("提醒暂有异常，最新动态可在这里查看。", "Alerts need attention. Check the latest updates here.")
+  if (capability) capability.textContent = alertsDegraded
+    ? ui("部分提醒暂有异常，可查看下方运行状态。", "Some alerts need attention. See system status below.")
     : ui("重置有消息，钉钉 / 飞书 / QQ 提醒。", "Reset news, straight to DingTalk, Feishu or QQ.");
 
 }
@@ -309,12 +319,20 @@ function renderCurrent(status) {
   body.append(el("span", "signal-kicker", ui("最新动态", "Latest update")));
   if (!signal) {
     card.className = "current-card clear";
-    body.append(el("h2", "", status.live.overall === "healthy" ? ui("暂未发现新的有效信号", "No new actionable signal") : ui("监控数据还没有准备好", "Monitoring data is not ready")));
-    const latestConfirmed = validSignals(status).find((candidate) => candidate.event_type === "explicit_reset" && candidate.reset_mode === "hard_reset");
-    const healthyMessage = latestConfirmed
-      ? ui(`最近一次确认在 ${formatTime(latestConfirmed.created_at)}。新预告和确认会继续在这里更新。`, `Last confirmed at ${formatTime(latestConfirmed.created_at)}. New announcements and confirmations will appear here.`)
-      : ui("有新的预告或确认，会在这里更新。", "New announcements and confirmations will appear here.");
-    body.append(el("p", "", status.live.overall === "healthy" ? healthyMessage : ui("请先看下方监控健康状态，缺失数据不会被显示为“无事发生”。", "Check monitoring health below; missing data is never presented as an all-clear.")));
+    const health = sourceHealth(status);
+    const titles = {
+      healthy: ui("暂未发现新的有效信号", "No new actionable signal"),
+      stale: ui("官方动态更新延迟", "First-party updates delayed"),
+      down: ui("暂时无法获取官方动态", "First-party updates unavailable"),
+    };
+    body.append(el("h2", "", titles[health] || ui("正在等待首次官方来源检查", "Waiting for the first source check")));
+    const latestConfirmed = (status.live.signals || []).filter(isOfficialResetCompletion)
+      .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+    if (latestConfirmed) {
+      body.append(el("p", "", ui(`最近一次官方确认发布于 ${formatTime(latestConfirmed.created_at)}。`, `The last official confirmation was posted at ${formatTime(latestConfirmed.created_at)}.`)));
+      card.append(body, link(ui("打开最近确认原帖 →", "Open the latest confirmation →"), latestConfirmed.url, "primary-link"));
+      return;
+    }
     card.append(body);
     return;
   }
@@ -936,7 +954,8 @@ function renderSystem(status) {
     [ui('飞书通知', 'Feishu alerts'), status.live.webhook_channels?.feishu],
     [ui('企业微信通知', 'WeCom alerts'), status.live.webhook_channels?.wecom],
     [ui('微信私信', 'WeChat owner alerts'), status.live.weixin],
-    [ui('QQ 私信', 'QQ owner alerts'), status.live.qq]
+    [ui('QQ 私信', 'QQ owner alerts'), status.live.qq],
+    [ui('QQ 群通知', 'QQ group alerts'), status.live.webhook_channels?.qq_group]
   ];
   for (const [label, channel] of channels) {
     if (!channel?.configured) continue;
@@ -984,7 +1003,7 @@ function renderResetTiming(status) {
   container.replaceChildren();
   const signals = (status.live.signals || []).filter(s => !s.superseded_by_post_id && ["A1", "A2"].includes(s.source_tier))
     .sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at));
-  let confirmed = signals.find(s => s.event_type === "explicit_reset" && s.reset_mode === "hard_reset");
+  let confirmed = signals.find(isOfficialResetCompletion);
   const audited=cachedHistory?.recent_audit?.events?.find(event=>event.kind==='hard_reset');
   if(audited && (!confirmed || Date.parse(audited.confirmed_at)>Date.parse(confirmed.created_at))) {
     confirmed={event_type:'explicit_reset',reset_mode:'hard_reset',source_tier:'A1',created_at:audited.confirmed_at,url:audited.confirmation_url,reset_timing:{reset_at:audited.reset_at,confirmed_at:audited.confirmed_at}};
@@ -996,6 +1015,7 @@ function renderResetTiming(status) {
       el("p", "reset-time-value", formatTime(signal.created_at, true)),
       el("p", "", signal.event_type === "explicit_reset" ? ui("官方完成公告发布时间", "Completion announcement published") : ui("官方预告发布时间", "Announcement published")));
     const timing = signal.reset_timing || {};
+    if (signal.event_type === "explicit_reset" && signal.reset_mode === "unknown") card.append(el("p", "reset-time-note", ui("原帖未说明重置类型", "Reset type unspecified")));
     if (timing.reset_at || timing.scheduled_for) card.append(el("p", "reset-time-note", resetTimeCopy(signal)));
     card.append(link(ui("查看一手原文 ↗", "Read first-party source ↗"), signal.url));
     container.append(card);

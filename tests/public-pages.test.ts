@@ -79,6 +79,29 @@ describe('reset event boundaries', () => {
     const groups=group([signal('a','2026-09-08T02:00:00Z'),signal('b','2026-09-08T10:00:00Z'),signal('c','2026-09-08T06:00:00Z',{source_tier:'D',event_type:'community_observation'})]);
     expect(groups.some((g:{id:string,signals:Array<{post_id:string}>})=>g.id.startsWith('unassigned:')&&g.signals.some(s=>s.post_id==='c'))).toBe(true);
   });
+
+  it('counts an official completion of unspecified type without calling it a hard reset', () => {
+    const select = new Function(app.slice(app.indexOf('function collapseResetCandidates('), app.indexOf('function formatElapsed(')) + '; return latestConfirmedReset;')();
+    const previous = '2026-12-02T04:44:12Z';
+    const latest = '2026-12-03T07:47:17Z';
+    const status = {live:{signals:[
+      signal('previous',previous,{event_type:'explicit_reset'}),
+      signal('latest',latest,{event_type:'explicit_reset',reset_mode:'unknown'}),
+      signal('superseded','2026-12-04T07:47:17Z',{event_type:'explicit_reset',superseded_by_post_id:'latest'}),
+    ]}};
+    expect(select(status,{})).toMatchObject({timestamp:Date.parse(latest),kind:'unknown'});
+    expect(select(status,{},'hard_reset')).toMatchObject({timestamp:Date.parse(previous),kind:'hard_reset'});
+  });
+});
+
+it('uses first-party source health even when notifications are degraded', () => {
+  const sourceHealth = new Function('PAGES_SNAPSHOT', app.slice(app.indexOf('function sourceHealth('), app.indexOf('function renderHealth(')) + '; return sourceHealth;');
+  const live = {overall:'degraded',source_status:'healthy',generated_at:new Date(Date.now() - 21 * 60_000).toISOString()};
+  expect(sourceHealth(false)({live})).toBe('healthy');
+  expect(sourceHealth(false)({live:{overall:'degraded'}})).toBe('healthy');
+  expect(sourceHealth(false)({live:{...live,source_status:'stale'}})).toBe('stale');
+  expect(sourceHealth(false)({live:{...live,source_status:'down'}})).toBe('down');
+  expect(sourceHealth(true)({live})).toBe('stale');
 });
 
 it('keeps an official event anchor visible during a flood of delivery reports',()=>{
