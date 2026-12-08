@@ -1002,9 +1002,59 @@ function resetTimeCopy(signal) {
   return ui("原文未给出精确重置时间", "No precise reset time in the source");
 }
 
-function renderResetTiming(status) {
+function resetTimeCard(kind, signal, health) {
+  const confirmed = kind === "confirmed";
+  const card = el("article", "reset-time-card");
+  card.dataset.kind = kind;
+  card.dataset.state = signal ? "ready" : health === "healthy" ? "empty" : "unavailable";
+  card.append(el("h3", "", confirmed ? ui("最近一次确认", "Latest confirmation") : ui("下一轮预告", "Next announcement")));
+  if (!signal) {
+    const values = {
+      healthy: confirmed ? ui("暂无确认记录", "No confirmation yet") : ui("暂无官方预告", "No official announcement"),
+      stale: ui("来源更新延迟", "Source updates delayed"),
+      down: ui("暂时无法读取", "Temporarily unavailable"),
+      initializing: ui("等待首次检查", "Waiting for the first check"),
+    };
+    card.append(el("p", "reset-time-value", values[health] || values.down));
+    return card;
+  }
+
+  const timing = signal.reset_timing || {};
+  const rolloutAt = confirmed ? timing.reset_at : timing.scheduled_for;
+  const displayAt = rolloutAt || (confirmed ? signal.created_at : null);
+  const published = formatTime(signal.created_at, true);
+  const approximate = rolloutAt && timing.approximate ? ui("约 ", "About ") : "";
+  if (displayAt) {
+    const time = el("time", "reset-time-value", `${approximate}${formatTime(displayAt, true)}`);
+    time.dateTime = displayAt;
+    card.append(time);
+  } else {
+    card.append(el("p", "reset-time-value", ui("时间待定", "Time to be announced")));
+  }
+
+  let note;
+  if (confirmed) {
+    note = rolloutAt
+      ? ui(`原帖所述重置时间 · 公告发布于 ${published}`, `Reported reset time · confirmation published ${published}`)
+      : ui("完成公告发布时间 · 执行时间未公布", "Confirmation published · rollout time undisclosed");
+    if (signal.reset_mode === "unknown") note += ui(" · 类型未注明", " · reset type unspecified");
+  } else if (rolloutAt && Date.parse(rolloutAt) <= Date.now()) {
+    note = ui("预告时间已过 · 等待完成确认", "Announced time passed · awaiting confirmation");
+  } else {
+    const announcement = ui(`预告发布于 ${published}`, `Announcement published ${published}`);
+    note = rolloutAt ? ui(`预计重置时间 · ${announcement}`, `Expected reset time · ${announcement}`) : announcement;
+  }
+  card.append(el("p", "reset-time-note", note), link(ui("查看原帖 ↗", "Read original post ↗"), signal.url, "reset-time-source"));
+  return card;
+}
+
+function renderResetTimeCards(announcement, confirmed, health) {
   const container = document.querySelector("#reset-time-summary");
-  container.replaceChildren();
+  container.replaceChildren(resetTimeCard("upcoming", announcement, health), resetTimeCard("confirmed", confirmed, health));
+  container.setAttribute("aria-busy", "false");
+}
+
+function renderResetTiming(status) {
   const signals = (status.live.signals || []).filter(s => !s.superseded_by_post_id && ["A1", "A2"].includes(s.source_tier))
     .sort((a,b) => Date.parse(b.created_at)-Date.parse(a.created_at));
   let confirmed = signals.find(isOfficialResetCompletion);
@@ -1013,23 +1063,12 @@ function renderResetTiming(status) {
     confirmed={event_type:'explicit_reset',reset_mode:'hard_reset',source_tier:'A1',created_at:audited.confirmed_at,url:audited.confirmation_url,reset_timing:{reset_at:audited.reset_at,confirmed_at:audited.confirmed_at}};
   }
   const announcement = signals.find(s => s.event_type === "scheduled_reset" && (!confirmed || Date.parse(s.created_at) > Date.parse(confirmed.created_at)));
-  for (const signal of [announcement, confirmed].filter(Boolean)) {
-    const card = el("article", "reset-time-card");
-    card.append(el("strong", "", signal.event_type === "explicit_reset" ? ui("最近一次重置确认", "Latest reset confirmation") : ui("下一轮预告", "Next announced reset")),
-      el("p", "reset-time-value", formatTime(signal.created_at, true)),
-      el("p", "", signal.event_type === "explicit_reset" ? ui("官方完成公告发布时间", "Completion announcement published") : ui("官方预告发布时间", "Announcement published")));
-    const timing = signal.reset_timing || {};
-    if (signal.event_type === "explicit_reset" && signal.reset_mode === "unknown") card.append(el("p", "reset-time-note", ui("原帖未说明重置类型", "Reset type unspecified")));
-    if (timing.reset_at || timing.scheduled_for) card.append(el("p", "reset-time-note", resetTimeCopy(signal)));
-    card.append(link(ui("查看一手原文 ↗", "Read first-party source ↗"), signal.url));
-    container.append(card);
-  }
-  if (!container.childNodes.length) container.append(el("p", "", ui("暂无一手重置确认或预告。", "No first-party reset confirmation or announcement recorded.")));
-  container.append(el("p", "reset-time-note", ui("以上为公告发布时间；原文明确给出执行时间时另列。个人到账由本人账号单独核对。", "Times above are announcement timestamps. Explicit rollout times are listed separately; personal delivery is checked in your own account.")));
+  renderResetTimeCards(announcement, confirmed, sourceHealth(status));
   const query = document.querySelector("#reset-query-status");
-  query.replaceChildren(el("span", "", ui(`查询：X API · 每 ${Math.round((status.live.expected_poll_seconds || 1200)/60)} 分钟 · `, `Source: X API · every ${Math.round((status.live.expected_poll_seconds || 1200)/60)} minutes · `)),
+  const minutes = Math.round((status.live.expected_poll_seconds || 1200) / 60);
+  query.replaceChildren(el("span", "", ui(`X API 每 ${minutes} 分钟检查 · `, `X API checks every ${minutes} minutes · `)),
     link(ui("Tibo 原帖", "Tibo on X"), "https://x.com/thsottiaux"),
-    el("span", "", ui(" · Dot 备用研究通道未启用 · ", " · Optional Dot research not enabled · ")),
+    el("span", "", " · "),
     link(ui("连接说明", "Connection notes"), "https://github.com/farmcan/codex-reset-watcher/blob/main/docs/research-reset-task-triggers.md"));
 }
 
@@ -1047,13 +1086,15 @@ function showLoadFailure(initial, error) {
   document.querySelector("#health-label").textContent = initial
     ? ui("页面无法读取监控 API", "The page cannot read the monitoring API")
     : ui("自动刷新失败 · 保留上次数据", "Auto-refresh failed · showing last data");
+  if (initial || error?.storageQuota) {
+    renderResetTimeCards(null, null, "down");
+    document.querySelector("#reset-query-status").textContent = ui("暂时无法检查来源，请稍后刷新。", "Source status is unavailable. Refresh to try again.");
+  }
   if (error?.storageQuota) {
     document.querySelector("#health-label").textContent = error.message;
     document.querySelector("#notification-capability").textContent = ui("云端通知暂时中断 · 数据库额度恢复后继续处理，当前不能保证新消息送达", "Cloud notifications interrupted · delivery cannot be guaranteed until database access recovers");
     document.querySelector("#system-grid").replaceChildren(el("p", "empty", error.message));
-    const timeSummary = document.querySelector("#reset-time-summary");
-    timeSummary.replaceChildren(el("p", "", error.message));
-    document.querySelector("#reset-query-status").textContent = ui("查询暂不可用，覆盖未知；恢复后继续每20分钟检查。", "Query unavailable; coverage unknown. Checks resume every 20 minutes after recovery.");
+    document.querySelector("#reset-query-status").textContent = error.message;
   }
   if (!initial) return;
   const card = document.querySelector("#current-card");

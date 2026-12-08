@@ -6,10 +6,10 @@
     <meta name="description" content="Know when Codex resets, get notified, and turn spare tokens into work worth shipping.">
     <title>Codex Reset Watcher</title>
     <link rel="icon" href="../brand-en.png" type="image/png">
-    <link rel="stylesheet" href="../styles.css?v=20261116-aligned-1">
+    <link rel="stylesheet" href="../styles.css?v=20261208-reset-timing">
     <script type="module" src="../invite-expiry.js?v=20261112-1"></script>
     <script type="module" src="../engagement.js?v=20261116-aligned-1"></script>
-    <script type="module" src="../app.js?v=20261207-dingtalk-health"></script>
+    <script type="module" src="../app.js?v=20261208-reset-timing"></script>
   </head>
   <body>
     <header class="site-header">
@@ -91,9 +91,12 @@
 
 
       <section id="reset-times" class="reset-times" aria-labelledby="reset-times-title">
-        <div class="section-heading"><div><h2 id="reset-times-title">When did it actually reset?</h2></div><p>Beijing time · Official announcements and confirmations</p></div>
-        <div id="reset-time-summary" class="reset-time-summary" aria-live="polite">Loading reset timing…</div>
-        <details class="query-details"><summary>Sources & integrations</summary><p id="reset-query-status" class="reset-query-status">Checking source connection…</p></details>
+        <header class="reset-time-heading"><h2 id="reset-times-title">Reset timing</h2><span>Beijing time</span></header>
+        <div id="reset-time-summary" class="reset-time-summary" aria-live="polite" aria-busy="true">
+          <article class="reset-time-card" data-kind="upcoming" data-state="loading"><h3>Next announcement</h3><p class="reset-time-value">Loading…</p></article>
+          <article class="reset-time-card" data-kind="confirmed" data-state="loading"><h3>Latest confirmation</h3><p class="reset-time-value">Loading…</p></article>
+        </div>
+        <details class="query-details"><summary>Data source</summary><p id="reset-query-status" class="reset-query-status">Checking source connection…</p></details>
       </section>
 
 
