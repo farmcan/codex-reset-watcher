@@ -70,7 +70,7 @@ async function runPollWithLock(env: Env, startedAt: string): Promise<PollSummary
     const settled = await Promise.allSettled(states.map(async (state) => {
       const spec = QUERY_SPECS.find((candidate) => candidate.name === state.name);
       if (!spec) throw new Error(`Unknown source query: ${state.name}`);
-      return { state, result: await fetchXQuery(spec, env.X_BEARER_TOKEN!, state.since_id) };
+      return { state, result: await fetchXQuery(spec, env.X_BEARER_TOKEN!, state) };
     }));
 
     for (let index = 0; index < settled.length; index += 1) {

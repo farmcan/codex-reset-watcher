@@ -42,7 +42,7 @@ describe('cloud webhook notifications', () => {
     const fetch=vi.fn().mockResolvedValueOnce(new Response('{"access_token":"token","expires_in":7200}')).mockResolvedValueOnce(new Response('{"id":"group-receipt"}'));vi.stubGlobal('fetch',fetch);
     expect(await processWebhookDeliveries(env,now)).toEqual({sent:1,failed:0});
     expect(await processWebhookDeliveries(env,now)).toEqual({sent:0,failed:0});
-    expect(fetch.mock.calls[1][0]).toBe('https://api.sgroup.qq.com/v2/groups/authorized-group/messages');
+    expect(fetch.mock.calls[1][0]).toBe('https://api.bot.qq.com/v2/groups/authorized-group/messages');
     expect(JSON.parse(fetch.mock.calls[1][1].body).content).toContain('查看雷达：');
     expect(sqlite.prepare('SELECT channel,status FROM deliveries').all()).toEqual([{channel:'qq_group',status:'sent'}]);
     expect((await webhookHealth(env)).qq_group).toMatchObject({configured:true,recipient_scope:'group',owner_only:false,mentions_all_requested:false});
@@ -60,7 +60,7 @@ describe('cloud webhook notifications', () => {
     const results=await Promise.all([processWebhookDeliveries(env,now),processWebhookDeliveries(env,now)]);
     expect(results.reduce((n,result)=>n+result.sent,0)).toBe(1);expect(fetch).toHaveBeenCalledTimes(2);
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({appId:'production-app',clientSecret:'private-production'});
-    expect(fetch.mock.calls[1][0]).toBe('https://api.sgroup.qq.com/v2/users/authorized-owner/messages');
+    expect(fetch.mock.calls[1][0]).toBe('https://api.bot.qq.com/v2/users/authorized-owner/messages');
     const payload=JSON.parse(fetch.mock.calls[1][1].body);
     expect(payload.content).toContain('尚未确认发放');expect(payload).not.toHaveProperty('msg_id');expect(payload).not.toHaveProperty('event_id');
     expect(sqlite.prepare('SELECT signal_id,channel,status,attempts FROM deliveries').all())

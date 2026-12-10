@@ -23,7 +23,7 @@ describe('owner-only QQ proactive cloud probe',()=>{
     expect(await testQQ(env,'one-probe')).toMatchObject({status:'sent',runtime:'cloudflare_worker',acceptance_only:true});
     expect(await testQQ(env,'one-probe')).toMatchObject({status:'sent',deduplicated:true});
     expect(fetch).toHaveBeenCalledTimes(2);
-    const [url,options]=fetch.mock.calls[1];expect(url).toBe('https://api.sgroup.qq.com/v2/users/fixture-owner/messages');
+    const [url,options]=fetch.mock.calls[1];expect(url).toBe('https://api.bot.qq.com/v2/users/fixture-owner/messages');
     const body=JSON.parse(options.body);expect(body).not.toHaveProperty('msg_id');expect(body).not.toHaveProperty('event_id');
     expect(body.content).toContain('非重置公告');expect(options.redirect).toBe('manual');expect(options.headers.Authorization).toBe('QQBot fixture-access');
   });
@@ -71,7 +71,7 @@ describe('explicit new-project QQ group commissioning probe',()=>{
     expect(await testQQGroup(env,'project-probe')).toMatchObject({status:'sent',scope:'group',acceptance_only:true});
     expect(await testQQGroup(env,'project-probe')).toMatchObject({status:'sent',deduplicated:true});
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls[1][0]).toBe('https://api.sgroup.qq.com/v2/groups/project-group/messages');
+    expect(fetch.mock.calls[1][0]).toBe('https://api.bot.qq.com/v2/groups/project-group/messages');
     const content=JSON.parse(fetch.mock.calls[1][1].body).content;
     expect(content).toContain('非重置公告');expect(content).toContain('https://codex-reset-watcher.weican16hit.workers.dev/');
   });

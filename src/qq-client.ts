@@ -1,6 +1,8 @@
 // Official proactive text contract: tencent-connect/qqbot-nodejs
 // 429a0f1b798f3b0fcef3679e207dbc0469a1df2d. No Gateway or inbound message reads.
 // An accepted send does not establish quota, recipient display, or long-term delivery.
+const QQ_API_ORIGIN = 'https://api.bot.qq.com';
+
 export async function sendQQNotice(appId: string, appSecret: string, ownerOpenid: string, text: string): Promise<Record<string, unknown>> {
   return sendQQMessage(appId, appSecret, 'users', ownerOpenid, text);
 }
@@ -16,7 +18,7 @@ async function sendQQMessage(appId: string, appSecret: string, scope: 'users' | 
   let tokenResponse: Response;
   // Token acquisition cannot deliver a message. No credential or free-text error is retained.
   try {
-    tokenResponse = await fetch('https://bots.qq.com/app/getAppAccessToken', {
+    tokenResponse = await fetch(`${QQ_API_ORIGIN}/app/getAppAccessToken`, {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ appId, clientSecret: appSecret })
@@ -35,7 +37,7 @@ async function sendQQMessage(appId: string, appSecret: string, scope: 'users' | 
   } catch { /* A malformed credential response needs attention; no message was submitted. */ }
   if (!token) return { status: 'failed', error: 'qq_token_unavailable_no_message_submitted' };
   try {
-    const response = await fetch(`https://api.sgroup.qq.com/v2/${scope}/${encodeURIComponent(targetOpenid)}/messages`, {
+    const response = await fetch(`${QQ_API_ORIGIN}/v2/${scope}/${encodeURIComponent(targetOpenid)}/messages`, {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20_000),
       headers: { 'Content-Type': 'application/json', Authorization: `QQBot ${token}` },
       body: JSON.stringify({ msg_type: 0, content: text })

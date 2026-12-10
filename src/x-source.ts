@@ -1,5 +1,5 @@
 import { sourceProfile } from "./config";
-import type { QuerySpec, RawPost, XFetchResult } from "./types";
+import type { QuerySpec, RawPost, SourceStateRow, XFetchResult } from "./types";
 
 interface XUser { id: string; username?: string; }
 interface XTweet {
@@ -24,14 +24,32 @@ export class XApiError extends Error {
   }
 }
 
-export async function fetchXQuery(spec: QuerySpec, bearerToken: string, sinceId?: string | null): Promise<XFetchResult> {
+type SearchCursor = Pick<SourceStateRow, "since_id" | "last_success_at">;
+const X_SNOWFLAKE_EPOCH_MS = 1288834974657;
+const RECENT_SEARCH_WINDOW_MS = 7 * 24 * 60 * 60_000;
+
+export async function fetchXQuery(spec: QuerySpec, bearerToken: string, cursor: SearchCursor, now = Date.now()): Promise<XFetchResult> {
   const url = new URL("https://api.x.com/2/tweets/search/recent");
   url.searchParams.set("query", spec.query);
   url.searchParams.set("max_results", String(spec.maxResults));
   url.searchParams.set("tweet.fields", "created_at,author_id,conversation_id,note_tweet,entities,referenced_tweets,public_metrics");
   url.searchParams.set("expansions", "author_id,referenced_tweets.id,referenced_tweets.id.author_id");
   url.searchParams.set("user.fields", "username,name,verified,verified_type");
-  if (sinceId) url.searchParams.set("since_id", sinceId);
+  const sinceId = cursor.since_id;
+  if (sinceId) {
+    // Recent Search rejects a cursor outside its seven-day window. Leave a
+    // small margin for clock skew and overlap the last successful search.
+    const earliest = now - RECENT_SEARCH_WINDOW_MS + 120_000;
+    const sinceAt = /^\d{1,19}$/.test(sinceId) ? Number(BigInt(sinceId) >> 22n) + X_SNOWFLAKE_EPOCH_MS : 0;
+    if (sinceAt >= earliest) {
+      url.searchParams.set("since_id", sinceId);
+    } else {
+      const lastSuccess = Date.parse(cursor.last_success_at ?? "");
+      const overlap = Number.isFinite(lastSuccess) ? lastSuccess - spec.pollSeconds * 1000 : earliest;
+      const start = Math.max(earliest, Math.min(overlap, now - 60_000));
+      url.searchParams.set("start_time", new Date(start).toISOString());
+    }
+  }
 
   return fetchXUrl(spec, url, bearerToken);
 }
