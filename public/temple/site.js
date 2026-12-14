@@ -37,14 +37,21 @@ function chooseTemple(){
   }catch{ /* explicit links also work without storage */ }
   return (edition || preference) !== 'classic'
 }
-function editionUrl(value){
+function bindSwitch(link,value){
+  // A user can leave the destination before its deferred modules finish loading.
+  // Persist on the original click as well as when opening an explicit URL.
+  link.addEventListener('click',()=>{
+    try{localStorage.setItem('watcher-view',value)}catch{}
+  })
+
   const url = new URL(location.href)
   url.searchParams.set('view',value)
   url.hash=''
-  return url.href
+  link.href=url.href
 }
-$('#enter-temple').href=editionUrl('temple')
+bindSwitch($('#enter-temple'),'temple')
 if(chooseTemple()) mount()
+else document.documentElement.classList.add('classic')
 
 function mount(){
   const app=document.createElement('div')
@@ -109,7 +116,7 @@ function mount(){
         <button data-act="draw" class="vermilion">${t('再抽一签','Draw again')}</button>
       </div>
     </div>`
-  $('#to-classic',app).href=editionUrl('classic')
+  bindSwitch($('#to-classic',app),'classic')
   document.body.append(app)
   const modal=$('dialog',app),body=$('#room-body',app),strike=$('#strike',app)
   document.documentElement.classList.add('temple')

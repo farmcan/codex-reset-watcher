@@ -32,7 +32,7 @@ try{
  const room=id=>present('dialog[open][data-room="'+id+'"] #room-body > :visible')
  const close=async()=>{await click('dialog [data-act="close"]');await page.locator('dialog').waitFor({state:'hidden'})}
  async function shot(name){
-   await page.waitForTimeout(420)
+   await page.waitForTimeout(name==='bell'?1250:500)
    await page.screenshot({path:dir+'/'+name+'.jpg',quality:93})
  }
  await page.goto(url())
@@ -91,7 +91,8 @@ try{
  await click('.votive');await room('system');await present('#system-grid article')
  await close()
  await click('#to-classic')
- await present('.hero-visual')
+ assert.equal(await page.evaluate(()=>localStorage.getItem('watcher-view')),'classic')
+ await present('html.classic .hero-visual')
  assert.equal(await page.locator('#monastery').count(),0)
  await page.goto(url())
  await present('#enter-temple')
@@ -110,7 +111,7 @@ try{
  await present('html[lang=en]')
  await click('.temple-nav [data-open=wish]');await room('wish')
  await close()
- await click('#to-classic');await present('.hero-visual')
+ await click('#to-classic');await present('html.classic .hero-visual')
  await click('#enter-temple');await present('#monastery.live')
  console.log('Mobile + English OK')
  await page.close()

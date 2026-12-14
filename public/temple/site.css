@@ -209,3 +209,10 @@ html[lang=en] .inscription h1 span{font:16px TempleBrush;margin-left:12px}
   #monastery.live dialog[data-room=history]::backdrop{backdrop-filter:none;background:linear-gradient(90deg,#26181103 15%,#21140b66)}
   #monastery.live:has(dialog[open][data-room=history]) :is(.pins,.inscription,.temple-top,.temple-bottom){visibility:hidden}
 }
+
+/* Defer the initial document paint until the view is chosen. The animation
+   ends independently if the module cannot load. No delay without scripting. */
+@media(scripting:enabled){
+  html:not(.temple):not(.classic) body{animation:choose-view 1.2s step-end}
+  @keyframes choose-view{from{visibility:hidden}to{visibility:visible}}
+}
