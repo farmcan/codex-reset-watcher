@@ -1,3 +1,4 @@
+import {makePilgrims} from './pilgrims.js'
 import {makeWalker} from './walk.js'
 import {createPond} from './pond.js'
 import * as T from 'three'
@@ -64,7 +65,7 @@ function panorama(canvas,w,h) {
 }
 
 // Render at most 30 frames/s at rest. The shadow map only changes on build.
-export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
+export function startWorld({canvas,sky,spots,activate,app,tap,offerIncense,exit}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -83,6 +84,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
   const detail=buildCourt(scene)
   const rand=randomSeries(2131)
   const trees=new T.Group();scene.add(trees)
+  const sideTrees=[]
   const plants=[
     ['gold',-6.26,-2.83,1.56],['red',6.36,-2.41,1.41],
     ['pine',-5.41,-16.34,1.46],['pine',3.69,-16.2,1.45],
@@ -97,6 +99,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
     tree.scale.setScalar(scale);tree.position.set(x,z>5&&z<10?-.75:0,z)
     tree.rotation.y=rand()*6
     tree.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true})
+    if(Math.abs(x)<7&&z<0&&z>-5)sideTrees.push(tree)
     trees.add(tree)
   }
   const ground=new T.Mesh(new T.CircleGeometry(42,60),new T.MeshLambertMaterial({color:0xd9e7ef}))
@@ -141,7 +144,8 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
   const stops=Object.entries(locations).map(([id,p])=>[id,new T.Vector3(...p),spots.querySelector('[data-open="'+id+'"]')])
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let width,height,base,active=true,paused=reduced.matches,changed=true,drag,prev=0,frame,elapsed=0,boost=0,kind='',first=true
-  const walker=app&&makeWalker({scene,camera,renderer,canvas,detail,app,tap,exit,go:activate,resize})
+  const crowd=makePilgrims(scene,app)
+  const walker=app&&makeWalker({scene,crowd,offerIncense,camera,renderer,canvas,detail,app,tap,exit,go:activate,resize})
   function resize(){
     width=canvas.clientWidth;height=canvas.clientHeight
     if(!width||!height)return
@@ -159,7 +163,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
     first=false
     camera.near=walker?.active ? .035 : .3
     if(walker?.active){
-      camera.fov=aspect<.84?84:64
+      camera.fov=aspect<.84?78:68
       horizonView()
     }else if(horizon)horizon.visible=false
     camera.updateProjectionMatrix()
@@ -175,6 +179,10 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
     focused=id
     if(!p)Object.assign(target,home)
     else Object.assign(target,{x:p[0]*.92,y:p[1]-.43,z:p[2],zoom:width>height?1.83:2.19,tilt:.25,angle:-p[0]*.032})
+    if(id==='roof'){
+      const reach=width>=height?Math.max(18.8,29.2/camera.aspect):Math.max(20,16.9/(2*camera.aspect*Math.tan(T.MathUtils.degToRad(camera.fov/2))))
+      Object.assign(target,{x:0,y:8.99,z:-6.45,angle:.538,tilt:.264,zoom:base/reach})
+    }
     if(id==='subscribe'&&width>=1000){
       Object.assign(target,{x:-7.88,y:2.42,z:.5,zoom:base/14.5,tilt:.13,angle:.112})
     }
@@ -198,7 +206,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
   canvas.addEventListener('pointerup',e=>{
     if(!e.isPrimary||!drag)return
     const click=Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<8;drag=null
-    if(!click)return
+    if(!click||focused==='roof')return
     const ray=new T.Raycaster()
     const rect=canvas.getBoundingClientRect()
     ray.setFromCamera({x:(e.clientX-rect.left)/width*2-1,y:1-(e.clientY-rect.top)/height*2},camera)
@@ -239,6 +247,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
       if(aside)camera.setViewOffset(width,height,width*.233,0,width,height)
       else if(camera.view?.enabled)camera.clearViewOffset()
       camera.lookAt(x,y,z);camera.updateMatrixWorld()
+      crowd.update(paused?0:dt,camera,null,false)
       for(const [id,point,tag] of stops){
         if(!tag)continue
         const ndc=point.clone().project(camera)
@@ -252,6 +261,7 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
     // Hide the garden when looking into the sanctuary to save overdraw.
     const inside=walker?.active&&app.dataset.place==='hall'
     trees.visible=!inside||Math.cos(camera.rotation.y)<.35
+    for(const tree of sideTrees)tree.visible=!inside
     falling.visible=trees.visible
     const t=elapsed
     pond(t)
@@ -275,6 +285,6 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
   return {focus,walker,setVisible(visible){active=visible;changed=true},
     pause(p){paused=p;changed=true},
     flash(type){if(!paused){boost=3;kind=type}},
-    zoom(s){target.zoom=Math.max(.91,Math.min(1.79,target.zoom+s));changed=true},
+    zoom(s){target.zoom=focused==='roof'?Math.max(1,Math.min(4.3,target.zoom+2.3*s)):Math.max(.91,Math.min(1.79,target.zoom+s));changed=true},
     destroy(){walker?.leave();ro.disconnect();cancelAnimationFrame(frame);renderer.dispose()}}
 }

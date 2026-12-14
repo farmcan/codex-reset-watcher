@@ -1,3 +1,4 @@
+import {offerIncense} from '../engagement.js?v=temple-2'
 // Progressive layer over the existing bilingual dashboard. Nothing here writes quota.
 const $ = (sel, root = document) => root.querySelector(sel)
 const en = document.documentElement.lang === 'en'
@@ -20,6 +21,7 @@ const paths = {
   menu:'M3 6h18M3 12h18M3 18h18', close:'M5 5l14 14M5 19 19 5',next:'M9 5l7 7-7 7',
   swap:'M3 7h17l-4-4m5 14H4l4 4', on:'M2 9h4l5-5v16l-5-5H2zM15 8q4 4 0 8M18 5q7 7 0 14',
   off:'M2 9h4l5-5v16l-5-5H2zM16 9l6 6m0-6-6 6',stop:'M8 5v14m8-14v14',play:'M6 4v16l13-8Z',
+  roof:'M2 8q3 3 10-5 7 8 10 5-1 5-10 5T2 8ZM3 15q9 4 18 0M6 12v7m12-7v7M3 20h18',
   home:'M12 3l9 9h-3v8H6v-8H3zM10 20v-5h4v5',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
   system:'M12 2v3M4 7h16l-2-2H6zM6 7v9h12V7M4 18h16M12 18v4M12 10v3',
   sources:'M12 20V8M9 16h6M8 6q-5 4 0 8m8-8q5 4 0 8M5 3q-8 7 0 14M19 3q8 7 0 14',
@@ -87,7 +89,7 @@ function mount(){
       <nav aria-label="${titles.menu}" class="temple-nav">
         ${jump('signals',t('最新动态','Updates'))}${jump('pedal',t('抽任务签','Draw a task'))}${jump('wish',t('敲木鱼','Tap'))}${jump('subscribe',t('接收提醒','Alerts'))}${jump('quota',t('个人额度','Quota'))}
       </nav>
-      <div class="camera">${ctl('out','minus',t('拉远','Zoom out'))}${ctl('home','home',t('视角复位','Recenter'))}${ctl('in','plus',t('拉近','Zoom in'))}</div>
+      <div class="camera"><button data-act="roof" aria-pressed="false" aria-label="${t('赏檐','Roof')}" title="${t('赏檐','Roof')}">${icon('roof')}<span>${t('赏檐','Roof')}</span></button>${ctl('out','minus',t('拉远','Zoom out'))}${ctl('home','home',t('视角复位','Recenter'))}${ctl('in','plus',t('拉近','Zoom in'))}</div>
     </div>
     <section class="walk-ui" aria-label="${t('寺内漫游','Temple walk')}">
       <button data-overview>‹　${t('全景','Overview')}</button>
@@ -99,6 +101,11 @@ function mount(){
         <span class="keyboard">${t('WASD 行走　·　拖动环顾　·　E 互动','WASD to walk · Drag to look · E to interact')}</span>
         <span class="touch">${t('左手摇杆行走　·　右手滑动环顾','Drag stick to walk · Swipe to look')}</span>
       </div>
+      <button data-greet hidden title="${t('与身边的人交谈 · F','Talk to a pilgrim · F')}" aria-label="${t('交谈','Talk')}"><i></i><i></i><i></i></button>
+      <aside class="pilgrim-chat" hidden aria-live="polite">
+        <strong></strong><button data-bye aria-label="${t('结束交谈','End conversation')}">${icon('close')}</button>
+        <p></p><button data-lead></button>
+      </aside>
       <button data-stop>${t('停下','Stop')}</button>
       <button data-interact hidden></button>
       <output class="walk-message" hidden aria-live="polite"></output>
@@ -233,13 +240,24 @@ function mount(){
     if(hash.startsWith('join-'))return 'subscribe'
     return hash
   }
+  function roofView(on){
+    const button=$('[data-act=roof]',app)
+    app.classList.toggle('roof-view',on)
+    button.setAttribute('aria-pressed',String(on))
+    const label=on?t('全景','Overview'):t('赏檐','Roof')
+    $('span',button).textContent=label
+    button.setAttribute('aria-label',label)
+    button.title=label
+    world?.focus(on?'roof':undefined)
+  }
   function walk(key){
     if(!world)return
+    if(app.classList.contains('roof-view'))roofView(false)
     world.walker.enter(key)
   }
   function exit(){
     world?.walker.leave()
-    world?.focus()
+    roofView(false)
     history.replaceState(null,'',location.pathname+location.search)
   }
   function enter(){
@@ -252,7 +270,10 @@ function mount(){
       if(modal.open)modal.close()
       if(['hall','walk'].includes(hash)){
         if(!world?.walker.active)walk(hash==='hall'?'hall':null)
-      }else world?.walker.leave()
+      }else{
+        world?.walker.leave()
+        if(world)roofView(hash==='roof')
+      }
       return
     }
     open(id)
@@ -266,13 +287,14 @@ function mount(){
   function go(key){
     if(!Object.hasOwn(rooms,key))return
     if(key==='subscribe'&&focusKey!=='subscribe')sound(true)
+    if(app.classList.contains('roof-view'))roofView(false)
     if(!modal.open)history.pushState(null,'','#'+key)
     else history.replaceState(null,'','#'+key)
     open(key)
   }
   modal.addEventListener('close',()=>{
     if(modal.open)return // close is queued, and a different room may already be open.
-    clearTimeout(hold);focusKey='';restore();world?.setVisible(true);world?.focus()
+    clearTimeout(hold);focusKey='';restore();world?.setVisible(true);world?.focus(location.hash==='#roof'?'roof':undefined)
     if(Object.hasOwn(rooms,hashRoom(location.hash.slice(1)))) history.replaceState(null,'',world?.walker.active?'#walk':location.pathname+location.search)
   })
   modal.addEventListener('click',e=>{
@@ -282,7 +304,8 @@ function mount(){
   })
   strike.addEventListener('click',tap)
   const actions={
-    close:()=>modal.close(),guide:()=>go('menu'),tap,draw,home:()=>world?.focus(),in:()=>world?.zoom(.19),out:()=>world?.zoom(-.19),
+    roof:()=>{if(app.classList.contains('roof-view'))exit();else {history.pushState(null,'','#roof');roofView(true)}},
+    close:()=>modal.close(),guide:()=>go('menu'),tap,draw,home:exit,in:()=>world?.zoom(.19),out:()=>world?.zoom(-.19),
     audio:()=>{quiet=!quiet;setAudio();if(!quiet)sound();try{localStorage.setItem('watcher-muted',quiet?'yes':'no')}catch{}},
     pause:()=>{paused=!paused;motion()}
   }
@@ -299,7 +322,7 @@ function mount(){
   window.addEventListener('hashchange',route)
   window.addEventListener('keydown',e=>{
     if(!modal.open&&!document.querySelector('#temple-tile[open]')&&e.key==='Escape'){
-      if(world?.walker.active)exit();else world?.focus()
+      if(world?.walker.active){if(!world.walker.dismiss())exit()}else exit()
     }
   })
   const counter=$('#counter',app)
@@ -363,7 +386,7 @@ function mount(){
     }
   })
   function fallback(){
-    app.classList.remove('live','walking')
+    app.classList.remove('live','walking','roof-view')
     $('.pins [data-open=wish] span',app).textContent=t('敲木鱼','Wooden fish')
     $('.camera',app).hidden=true
     $('[data-act=pause]',app).hidden=true
@@ -374,12 +397,12 @@ function mount(){
   canvas.addEventListener('webglcontextlost',()=>{world?.destroy();world=null;fallback()})
   import('./world.mjs').then(m=>{
     module3d=m
-    world=m.startWorld({canvas,sky:$('.sky',app),spots:$('.pins',app),app,tap:()=>tap(true),exit,activate:key=>key==='wish'?enter():go(key)})
+    world=m.startWorld({canvas,sky:$('.sky',app),spots:$('.pins',app),app,offerIncense,tap:()=>tap(true),exit,activate:key=>key==='wish'?enter():go(key)})
     world.pause(paused)
     app.classList.add('live')
     const gate=$('.pins [data-open=wish]',app)
     gate.innerHTML=icon('home')+'<span>'+t('走进大殿','Walk inside')+'</span>'+icon('next')
-    if(['#walk','#hall'].includes(location.hash))route()
+    if(['#walk','#hall','#roof'].includes(location.hash))route()
     if(focusKey){world.focus(focusKey);clearTimeout(hold);hold=setTimeout(()=>world?.setVisible(false),1200)}
     if(focusKey==='wish')showFish()
   }).catch(error=>{console.warn('Temple still view',error);fallback()})

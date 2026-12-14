@@ -273,3 +273,45 @@ html[lang=en] .inscription h1 span{font:16px TempleBrush;margin-left:12px}
   #monastery .walk-ui :is([data-interact],[data-stop]){bottom:7vh}
   .walk-help{font-size:11px;padding:5px 10px}
 }
+#monastery.walking .walk-ui [data-greet]{
+  position:absolute;display:flex;align-items:center;gap:3px;justify-content:center;transform:translate(-50%,-100%);
+  background:#fff4d8;color:#673314;min-height:29px;width:40px;padding:0;border:1px solid #784d26aa;
+  box-shadow:0 2px 9px #281b1680;border-radius:15px
+}
+.walk-ui [data-greet] i{height:4px;width:4px;background:currentColor;border-radius:50%}
+.walk-ui [data-greet]:after{content:'';position:absolute;bottom:-5px;left:14px;border:6px solid transparent;border-top-color:#fff4d8;border-bottom:none}
+#monastery.walking .walk-ui [data-greet]:hover{color:#b83213;outline:2px solid #a9371e}
+#monastery .pilgrim-chat{max-width:min(430px,90vw);position:absolute;bottom:12vh;left:50%;transform:translateX(-50%);width:88%;background:#fff8eaeF;backdrop-filter:blur(14px);padding:18px 22px 16px;border:1px solid #b3834d;border-radius:18px;box-shadow:0 8px 35px #281b1638;pointer-events:auto;color:#402517}
+.pilgrim-chat strong{font-size:17px;font-family:var(--song);color:#842813}
+#monastery .pilgrim-chat p{font-size:15px;line-height:1.65;margin:10px 0 15px}
+#monastery.walking .walk-ui .pilgrim-chat [data-bye]{position:absolute;right:6px;top:6px;min-height:38px;width:38px;padding:0;background:none;border:0;color:#482818;box-shadow:none;display:grid;place-items:center}
+#monastery.walking .walk-ui .pilgrim-chat [data-lead]{min-height:35px;font-size:14px;background:#992a17;color:#fff3cf;border:none;box-shadow:none}
+.walk-ui:has(.pilgrim-chat:not([hidden])) :is(.walk-help,[data-interact],.walk-stick){visibility:hidden}
+#monastery .walk-ui .walk-message{font-size:clamp(15px,3.4vw,20px)}
+@media(max-width:720px){
+  #monastery .pilgrim-chat{bottom:6vh}
+  .walk-help{bottom:calc(7px + env(safe-area-inset-bottom));font-size:11px}
+}
+#monastery .camera [data-act=roof]{width:auto;border-radius:26px;padding:0 12px;gap:5px;font-size:13px;font-weight:650;color:#762813}
+#monastery .camera [data-act=roof][aria-pressed=true]{background:#952916;color:#fff7dc}
+#monastery.roof-view :is(.inscription,.pins,.temple-nav,.votive){display:none}
+#monastery.roof-view .camera{left:50%;right:auto;transform:translateX(-50%);bottom:0}
+@media(min-width:721px) and (max-width:1020px){
+  #monastery:not(.roof-view) .camera [data-act=roof] span{display:none}
+  #monastery:not(.roof-view) .camera [data-act=roof]{padding:0 7px}
+}
+@media(max-width:420px){
+  #monastery .camera [data-act=roof]{padding:0 8px}
+  #monastery .camera [data-act=roof] svg{display:none}
+}
+@media(max-width:350px){
+  #monastery .camera button{width:30px}
+  #monastery .votive span{display:none}
+}
+@media(max-height:600px) and (max-width:720px) and (orientation:landscape){
+  #monastery:not(.roof-view) .camera{right:5px;bottom:calc(100% + 5px)}
+}
+@media(min-width:721px) and (max-width:749px){
+  #monastery .camera{right:6px}
+  #monastery .camera button{width:29px}
+}

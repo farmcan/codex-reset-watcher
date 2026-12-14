@@ -25,7 +25,7 @@ export interface CurvedRoofData {
 }
 
 /**
- * Generates a subtly concave Chinese hip / pyramid roof surface with lifted eaves.
+ * Generates a concave glazed roof or skirt with raised eave corners.
  * X runs across the ridge, Z runs down the slope, Y is up.
  */
 export function createCurvedRoofGeometry(options: CurvedRoofOptions): CurvedRoofData {
@@ -41,49 +41,47 @@ export function createCurvedRoofGeometry(options: CurvedRoofOptions): CurvedRoof
   } = options;
   const halfWidth = width / 2;
   const halfDepth = depth / 2;
-  const ridgeHalf =
-    shape === 'pyramid' ? 0 : shape === 'xieshan' ? halfWidth * 0.58 : Math.max(halfWidth * 0.08, halfWidth - halfDepth);
+  const ridgeHalf = shape === 'pyramid' ? 0 :
+    shape === 'xieshan' ? Math.max(halfWidth * .65, halfWidth - halfDepth * .62) :
+    shape === 'flatHip' ? Math.max(0, halfWidth - halfDepth) :
+    Math.max(halfWidth * .08, halfWidth - halfDepth);
 
+  // Keep the upper gable vertical. Its hanging ridge turns onto the hip at
+  // (ridgeHalf, spring); the diagonal from there to the corner is 45 degrees.
+  const spring = halfDepth - (halfWidth - ridgeHalf);
   const heightAt = (x: number, z: number) => {
-    const u = Math.abs(x) / halfWidth;
-    const v = Math.abs(z) / halfDepth;
-    let edge = 0;
-    if (shape === 'gable') {
-      edge = v;
-    } else if (shape === 'pyramid') {
-      edge = Math.max(u, v);
-    } else {
-      const ridgeU = ridgeHalf / halfWidth;
-      const end = u > ridgeU ? (u - ridgeU) / Math.max(0.0001, 1 - ridgeU) : 0;
-      edge = Math.max(v, end);
-    }
-    const profile = Math.pow(Math.max(0, Math.min(1, edge)), 1.42);
-    let h = rise * Math.pow(1 - profile, 1.42);
-    // The upturned "flying eaves" are strongest at the four corners.
-    const corner = Math.pow(u, 3.4) * Math.pow(v, 3.4);
-    const lift = upturn * Math.pow(Math.max(0, Math.min(1, edge)), 8) * (0.38 + 1.5 * corner);
-    // Roofs also lift slightly along the middle of the side eaves.
-    if (shape !== 'pyramid') {
-      h += upturn * 0.18 * Math.pow(v, 8) * Math.pow(Math.max(0, 1 - u), 1.2);
-    }
-    return h + lift;
+    const u = Math.min(1, Math.abs(x) / halfWidth);
+    const v = Math.min(1, Math.abs(z) / halfDepth);
+    const end = shape === 'xieshan'
+      ? (Math.abs(x) > ridgeHalf + 1e-6 ? (spring + Math.abs(x) - ridgeHalf) / halfDepth : 0)
+      : (Math.abs(x) - ridgeHalf) / (halfWidth - ridgeHalf);
+    const t = shape === 'gable' ? v : Math.min(1, Math.max(v, end));
+    const pitch = shape === 'flatHip' ? 1.34 : 1.55;
+    const sweep = (u * v) ** 3.7;
+    return rise * (1 - t) ** pitch + upturn * (.13 * t ** 3 + 1.79 * sweep);
   };
 
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const cols = segmentsX + 1;
+  // A sample on each side of the gable avoids a diagonal curtain across
+  // the bargeboards. Duplicate columns meet below the gable break.
+  const xs = Array.from({length: segmentsX + 1}, (_, i) => -halfWidth + i / segmentsX * width);
+  if (shape === 'xieshan') {
+    for (const sign of [-1, 1]) xs.push(sign * ridgeHalf, sign * (ridgeHalf + .0001));
+    xs.sort((a, b) => a - b);
+  }
+  const cols = xs.length;
   for (let iz = 0; iz <= segmentsZ; iz += 1) {
     const z = -halfDepth + (iz / segmentsZ) * depth;
-    for (let ix = 0; ix <= segmentsX; ix += 1) {
-      const x = -halfWidth + (ix / segmentsX) * width;
+    for (const x of xs) {
       const y = heightAt(x, z);
       positions.push(x, y, z);
       uvs.push(x / uvUnit, (z + halfDepth) / uvUnit);
     }
   }
   for (let iz = 0; iz < segmentsZ; iz += 1) {
-    for (let ix = 0; ix < segmentsX; ix += 1) {
+    for (let ix = 0; ix < cols - 1; ix += 1) {
       const a = iz * cols + ix;
       const b = a + 1;
       const c = a + cols;

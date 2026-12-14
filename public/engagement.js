@@ -17,6 +17,7 @@ const format = new Intl.NumberFormat(english ? 'en' : 'zh-CN');
 let soundEnabled = true;
 let taps = 0;
 let displayedWishes = 0;
+export let offerIncense = null;
 
 function catFeedback() {
   const float = document.createElement('span');
@@ -60,11 +61,11 @@ if (fallback) {
   button.disabled = false;
   if (catButton) catButton.disabled = false;
   const defaultNote = note.textContent;
-  async function request(action, eventId = crypto.randomUUID(), initial = false) {
+  async function request(action, eventId = crypto.randomUUID(), initial = false, ritual) {
     const response = await fetch(`/api/engagement${action ? `/${action}` : ''}`, {
       method: action ? 'POST' : 'GET', cache: 'no-store', keepalive: Boolean(action),
       headers: action ? { 'Content-Type': 'application/json' } : { 'X-Visitor-ID': visitor },
-      ...(action ? { body: JSON.stringify({ visitor_id: visitor, event_id: eventId }) } : {})
+      ...(action ? { body: JSON.stringify({ visitor_id: visitor, event_id: eventId, ritual }) } : {})
     });
     if (!response.ok) throw new Error('engagement_unavailable');
     const data = await response.json();
@@ -92,6 +93,21 @@ if (fallback) {
       note.textContent = text('这次点击暂未确认，稍后再试。', 'This tap is not confirmed. Try again later.');
     }
   }
+  // An offering is scored only after D1 confirms the whole batch. Keep
+  // its id after an ambiguous failure so a manual retry is also idempotent.
+  let pendingOffer;
+  offerIncense = async () => {
+    pendingOffer ||= crypto.randomUUID();
+    const submit = () => request('like', pendingOffer, false, 'incense');
+    await initialTotals;
+    const data = await submit().catch(() => submit());
+    if (data.incense_wishes !== 10) throw new Error('offering_unconfirmed');
+    pendingOffer = undefined;
+    taps += 10;
+    feedback.textContent = text(`本页已求重置 ${format.format(taps)} 次`, `${format.format(taps)} wishes this visit`);
+    note.textContent = defaultNote;
+    return data.likes;
+  };
   button.addEventListener('click', wish);
   button.addEventListener('wooden-wish', wish);
   catButton?.addEventListener('click', wish);

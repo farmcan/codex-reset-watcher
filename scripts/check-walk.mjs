@@ -11,6 +11,7 @@ const tileKey = 'watcher-tile-name'
 const tileText = '雪里听钟'
 const errors = []
 let likesSent = 0
+const offerings = []
 await mkdir(dir, {recursive: true})
 
 const browser = await chromium.launch({channel: 'chrome', args: ['--mute-audio', '--enable-unsafe-swiftshader']})
@@ -21,7 +22,7 @@ async function check(mobile) {
     isMobile: mobile, hasTouch: mobile, deviceScaleFactor: 1, serviceWorkers: 'block',
   })
   const page = await context.newPage()
-  page.setDefaultTimeout(30000)
+  page.setDefaultTimeout(50000)
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', e => { if (e.type() === 'error') errors.push(e.text().slice(0, 240)) })
   const mode = mobile ? 'mobile' : 'desktop'
@@ -60,7 +61,14 @@ async function check(mobile) {
       }
       if (local && (visit || strike)) {
         if (strike) likesSent++
-        return route.fulfill({response: await route.fetch({maxRedirects: 0})})
+        const response = await route.fetch({maxRedirects: 0})
+        if (strike && req.postDataJSON().ritual === 'incense') {
+          offerings.push(req.postDataJSON().event_id)
+          // Persist in real local D1 but lose the receipt twice. Automatic and
+          // explicit retries must reuse the first key and report precisely +10.
+          if (offerings.length < 3) return route.fulfill({status: 200, contentType:'application/json', body: '{'})
+        }
+        return route.fulfill({response})
       }
     }
     errors.push('Blocked unexpected ' + req.method() + ' ' + url.pathname)
@@ -93,6 +101,28 @@ async function check(mobile) {
     assert.equal(await count(), before + 1, 'one strike must increment local D1 exactly once')
     assert.equal(await locator('#whip-audio').evaluate(a => a.currentTime), 0, 'wooden fish must not play the cat sound')
     console.log('Local D1 confirmed +1')
+  }
+
+  async function offer() {
+    await visible('[data-interact="incense"]')
+    assert.match(await locator('[data-interact="incense"]').textContent(), /10/)
+    if (!local) return
+    const before = await count()
+    await interact('incense')
+    await visible('#monastery.walking[data-burning]')
+    await page.waitForFunction(() => /重试|Retry/.test(document.querySelector('[data-interact]').textContent))
+    assert.equal(await count(), before + 10)
+    await interact('incense')
+    await page.waitForFunction(() => /\+10/.test(document.querySelector('.walk-message').textContent))
+    assert.equal(offerings.length, 3)
+    assert.equal(new Set(offerings).size, 1)
+    assert.equal(await count(), before + 10)
+    await interact('incense')
+    await page.waitForFunction(() => !document.querySelector('[data-interact]').disabled)
+    assert.equal(offerings.length, 4)
+    assert.notEqual(offerings[0], offerings[3])
+    assert.equal(await count(), before + 20)
+    console.log('Incense +10, lost receipts and retries +0, second offering +10')
   }
 
   async function tile() {
@@ -175,6 +205,14 @@ async function check(mobile) {
     await page.goto(url.href, {waitUntil: 'domcontentloaded'})
     await visible('#monastery.live')
     if (mobile) {
+      await visible('#monastery[data-view="third-person"] [data-greet]')
+      assert.ok(Number(await locator('#monastery').getAttribute('data-pilgrims')) >= 30)
+      await click('[data-greet]')
+      await visible('.pilgrim-chat [data-lead]')
+      assert.match(await locator('.pilgrim-chat strong').textContent(), /知客僧|Greeter/)
+      await shot('conversation')
+      await click('[data-bye]')
+      await hidden('.pilgrim-chat')
       await joystick()
       await walk('hall')
       await place('hall')
@@ -182,6 +220,13 @@ async function check(mobile) {
       await room('history')
       await click('#monastery.walking [data-overview]')
     } else {
+      await click('[data-act="roof"]')
+      await visible('#monastery.roof-view')
+      await page.waitForTimeout(1250)
+      await shot('roof')
+      await click('[data-act="roof"]')
+      await hidden('#monastery.roof-view')
+      await page.waitForTimeout(920)
       await hall()
       await tile()
       await walk('tablets')
@@ -190,8 +235,7 @@ async function check(mobile) {
       assert.match(await locator('.walk-message').textContent(), /所愿皆成|Peace in every season/)
       await shot('tablets')
       await walk('incense')
-      await interact('incense')
-      await visible('#monastery.walking[data-burning]')
+      await offer()
       await shot('incense')
       await room('subscribe')
       await room('history')
@@ -224,7 +268,7 @@ try {
   console.log('Walk test', origin.hostname, local ? 'local D1 enabled' : 'GET only')
   await check(false)
   await check(true)
-  assert.equal(likesSent, local ? 1 : 0)
+  assert.equal(likesSent, local ? 5 : 0)
   assert.deepEqual(errors, [])
   console.log('Walk checks passed. Screenshots in', dir)
 } finally {

@@ -47,6 +47,25 @@ describe('persistent engagement',()=>{
     expect((await (await handleEngagement(post('like',id,{},second),env,now)).json()).likes).toBe(2);
     expect((await (await handleEngagement(post('like',second,{},event),env,now)).json()).likes).toBe(3);
   });
+  it('counts an offering as ten wishes in one batch, once per visitor and event',async()=>{
+    const env=fixture();
+    const offer=(eventId,extra={},headers={})=>handleEngagement(new Request('https://watcher.test/api/engagement/like',{
+      method:'POST',headers:{'Content-Type':'application/json',...headers},
+      body:JSON.stringify({visitor_id:id,event_id:eventId,ritual:'incense',...extra})
+    }),env,now);
+    const event='550e8400-e29b-41d4-a716-446655440010';
+    expect((await offer(undefined)).status).toBe(400);
+    expect((await offer(event,{ritual:'other'})).status).toBe(400);
+    expect((await offer(event,{},{Origin:'https://other.test'})).status).toBe(403);
+    expect(await (await offer(event,{},{'User-Agent':'preview bot'})).json()).toMatchObject({likes:0,incense_wishes:0});
+    expect(await (await offer(event,{amount:9000})).json()).toMatchObject({likes:10,incense_wishes:10});
+    expect(await (await offer(event)).json()).toMatchObject({likes:10,incense_wishes:10});
+    expect((await (await handleEngagement(post('like',id,{},event),env,now)).json()).likes).toBe(10);
+    expect((await (await handleEngagement(post('like',id,{},second),env,now)).json()).likes).toBe(11);
+    expect(await (await offer(second)).json()).toMatchObject({likes:11,incense_wishes:0});
+    expect((await (await offer(id)).json()).likes).toBe(21);
+    expect((await (await handleEngagement(get(),env,now)).json()).likes).toBe(21);
+  });
   it('retains old totals and prior daily support at the cutover',async()=>{
     const env=fixture();
     const old=env.DB.prepare("INSERT INTO site_counter_actions(kind,visitor_id,period) VALUES ('likes',?,'2026-10-25')").bind(id);

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {createCurvedRoofGeometry} from './roof.ts'
+import {makeRoofs} from './roofDetails.js'
 
 const v=(...p)=>new T.Vector3(...p)
 const snow=0xf2f9ff, frost=0xc9def0
@@ -60,78 +60,7 @@ export function buildCourt(scene) {
     box(x,y,z+.096,w-.07,h-.07,.035,0x172e37)
     signs.push({x,y,z:z+.118,w:w-.1,h:h-.1,words})
   }
-  // Low repeating tile ribs follow the two slopes up to the diagonal ridge.
-  function canopy(x,y,z,w,d,h,up,pyramid=false,detail=1){
-    const top=createCurvedRoofGeometry({width:w,depth:d,rise:h,shape:pyramid?'pyramid':'hip',upturn:up,
-      segmentsX:detail?48:20,segmentsZ:detail?30:16})
-    const {geometry,heightAt,ridgeHalf:ridge}=top
-    const W=w/2,D=d/2
-    // Relax the ridge and tighten the sweep of the four eaves.
-    const point=(u,t,dy=0)=>v(x+u,y+heightAt(u,t)+dy,z+t)
-    add(geometry,roof,x,y,z)
-    const ice=geometry.clone(), pos=ice.attributes.position
-    for(let i=0;i<pos.count;i++){
-      const u=pos.getX(i), t=pos.getZ(i)
-      pos.setY(i,pos.getY(i)+.09+.012*Math.sin(3*t+u)+.008*Math.cos(12*u+t*4))
-    }
-    ice.computeVertexNormals()
-    add(ice,snow,x,y,z)
-    const r=Math.max(.041,Math.min(.093,w*.013))
-    for(const sign of sides){
-      for(const front of [true,false]){
-        const along=front?W:D,cross=front?D:W
-        const at=(u,k,dy)=>front?point(u,sign*k,dy):point(sign*k,u,dy)
-        const edge=Array.from({length:17},(_,i)=>at(along*(i/8-1),cross,-r*.76))
-        polyline(edge,r*1.58,pine,22,7)
-        polyline(edge.map(p=>p.clone().add(v(0,r*1.58,0))),r*.84,snow,32,6)
-        polyline(edge.map(p=>p.clone().add(v(0,-r*1.55,0))),r*.51,gild,24)
-        polyline(edge.map(p=>p.clone().add(v(0,-r*2.64,0))),r*.8,crimson,24)
-        if(!detail)continue
-        const count=Math.ceil(along*2/.18)
-        for(let i=0;i<count;i++){
-          const u=along*((i+.5)*2/count-1)
-          const low=front?D*Math.max(0,(Math.abs(u)-ridge)/(W-ridge)):ridge+(W-ridge)*Math.abs(u)/D
-          const pts=Array.from({length:6},(_,k)=>at(u,low+(cross-low)*k/5,.01))
-          polyline(pts.map(p=>p.clone().add(v(0,.073,0))),.031,tint(0xe0edff,.14),7,4)
-          if(i%7===0 && w>6){
-            const q=pts.at(-1)
-            pillar(q.x,y+heightAt(q.x-x,q.z-z)-.39,q.z,.006,.32,frost,.041,5)
-          }
-          const tile=pts[5]
-          add(cyl,i%4===0?bronze:pine,tile.x,tile.y-.018,tile.z,v(.058,.095,.058),
-            quat.setFromAxisAngle(front?v(1,0,0):v(0,0,1),pi/2))
-        }
-      }
-      for(const sz of sides){
-        const pts=Array.from({length:12},(_,i)=>point(sign*(ridge+(W-ridge)*i/11),sz*D*i/11,r*.94))
-        const tip=pts.at(-1)
-        pts.push(tip.clone().add(v(sign*.19,.19,sz*.19)))
-        polyline(pts,r*1.52,0x274555,17)
-        polyline(pts.map(p=>p.clone().add(v(0,r*1.42,0))),r*.69,snow,17)
-        if(detail)for(let j=9;j<=11;j++){
-          const p=pts[j], size=r*(1+(j-9)*.25)
-          pillar(p.x,p.y+r,p.z,size,size*1.7,bronze,size*.43)
-          ball(p.x,p.y+r+size*1.77,p.z,size*.66,size*.69,size*.66,gild)
-        }
-      }
-    }
-    if(!pyramid){
-      box(x,y+h+.078,z,2*ridge+.28,.205,.21,pine)
-      box(x,y+h+.215,z,2*ridge+.32,.066,.23,gild)
-      for(const s of sides){
-        const xx=x+s*(ridge+.07)
-        polyline([v(xx-s*.22,y+h+.1,z),v(xx,y+h+.25,z),v(xx+s*.09,y+h+.49,z),v(xx-s*.075,y+h+.59,z)],.104,bronze,9)
-        ball(xx,y+h+.32,z,.094,.095,.125,gild)
-      }
-      pillar(x,y+h+.24,z,.115,.24,bronze,.058)
-      ball(x,y+h+.47,z,.091,.12,.09,gild)
-    }
-    else{
-      pillar(x,y+h,z,.17,.16,gild,.13)
-      pillar(x,y+h+.1,z,.11,.86,bronze,.008)
-      for(let i=0;i<4;i++)pillar(x,y+h+.17+i*.123,z,.14-i*.019,.053,gild)
-    }
-  }
+  const {canopy,brackets,takeBatch}=makeRoofs({add,box,pillar,lathe,polyline,ball})
   function lantern(x,y,z,k=1){
     pillar(x,y-.23*k,z,.019,.36*k,wood)
     ball(x,y-.44*k,z,.23*k,.29*k,.23*k,0xfe471c)
@@ -183,6 +112,7 @@ export function buildCourt(scene) {
     box(x,.068,z,w+.21,.13,d+.21,stone)
   }
   function frame(x,z,y,w,d,h,bays,open=false){
+    brackets(x,y+h,z,w,d,bays)
     for(const sz of sides){
       const zz=z+sz*d/2
       box(x,y+h-.24,zz,w+.51,.26,.26,teal)
@@ -194,11 +124,8 @@ export function buildCourt(scene) {
         pillar(xx,y,zz,r*1.29,.21,stone)
         pillar(xx,y+.17,zz,r,h-.36,lacquer)
         for(const o of [.232,h-.53,h-.445])pillar(xx,y+o,zz,r*1.08,.045,gild)
-        bracket(xx,y+h-.12,zz,.96)
         if(i===bays)continue
         const b=w/bays
-        box(xx+b/2,y+h-.25,zz,b*.67,.095,.294,0x2b8280)
-        box(xx+b/2,y+h-.25,zz,.117,.12,.305,ivory,pi/4)
         if(!open){
           const xm=xx+b/2,zw=zz-sz*.22
           if(i===(bays-1)/2&&sz===1){
@@ -233,7 +160,6 @@ export function buildCourt(scene) {
       for(let i=1;i<=(w>9?3:2);i++){
         const zz=z+d*(i/(w>9?4:3)-.5)
         pillar(xx,y,zz,.11,h,lacquer)
-        bracket(xx,y+h-.1,zz,.94)
       }
     }
     box(x,y+h+.15,z,w+.84,.22,d+.72,wood)
@@ -245,7 +171,7 @@ export function buildCourt(scene) {
   platform(0,-6.41,1,11.58,12.47)
   steps(0,-.09,3.85,1,6)
   frame(0,-6.45,1,10.5,10.4,5.45,7)
-  canopy(0,6.53,-6.45,13.18,13.04,2.02,.57)
+  canopy(0,6.53,-6.45,13.18,13.04,1.83,.57,false,1,true)
   for(const [y,w,d,r] of [[7.03,9.36,8.92,1.87],[8.61,8.22,7.43,2.4]]){
     frame(0,-6.45,y,w,d,1.44,7,true)
     box(0,y+.69,-6.45,w,1.34,d,crimson)
@@ -254,7 +180,7 @@ export function buildCourt(scene) {
       box(x,y+.54,-6.45+d/2,w/9,.65,.04,wood)
       for(let k=-3;k<=3;k++)box(x+k*w/76,y+.54,-6.41+d/2,w/113,.51,.044,0xffb557)
     }
-    canopy(0,y+1.5,-6.45,w+2.5,d+2.02,r,.55)
+    canopy(0,y+1.5,-6.45,w+2.5,d+2.02,r,.55,false,1,y<8)
   }
   sign(0,5.48,-.86,2.96,1.07,'重置寺')
   for(const s of sides){
@@ -299,10 +225,12 @@ export function buildCourt(scene) {
     // Stone parapets keep the courtyard open to the sky.
     rail(s*6.47,.015,4.28,9.45,false,10)
     rail(s*11.13,.015,-1.8,12.14,true,13)
-    box(s*8.27,2.24,-6.56,7.85,.14,.78,snow)
-    box(s*8.27,1,-6.56,7.8,2,.35,lacquer)
-    box(s*8.27,2.02,-6.56,7.87,.22,.67,pine)
-    for(let j=0;j<31;j++)box(s*(4.42+j*.254),2.15,-6.56,.072,.065,.74,roof)
+    // Keep the wall coping, tile rolls and snow outside the shrine's interior.
+    const start=5.35,end=12.2,span=end-start,cx=s*(start+end)/2
+    box(cx,2.24,-6.56,span,.14,.78,snow)
+    box(cx,1,-6.56,span-.05,2,.35,lacquer)
+    box(cx,2.02,-6.56,span,.22,.67,pine)
+    for(let j=0;j<27;j++)box(s*(start+(j+.5)*span/27),2.15,-6.56,.072,.065,.74,roof)
   }
   // Distant pagoda
   for(let i=0;i<5;i++){
@@ -410,6 +338,8 @@ export function buildCourt(scene) {
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     g.setIndex(indices)
     const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+    const painted=takeBatch()
+    if(painted)mesh.add(painted)
     mesh.castShadow=mesh.receiveShadow=true
     scene.add(mesh)
     positions=[]; normals=[]; colors=[]; indices=[]
