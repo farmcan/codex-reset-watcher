@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 // Run against `npm run dev -- --local --port 8795` after local D1 migrations.
 // The full suite writes only to LOCAL D1; production accepts a two-tap smoke check.
 const origin = process.env.CAT_WHIP_ORIGIN || 'http://localhost:8795';
-const pagePath = process.env.CAT_WHIP_PAGE || '/';
+const pagePath = process.env.CAT_WHIP_PAGE || '/?view=classic';
 const smoke = process.env.CAT_WHIP_SMOKE === '1';
 assert.ok(smoke || ['localhost', '127.0.0.1'].includes(new URL(origin).hostname), 'Full suite requires local D1');
 const output = process.env.CAT_WHIP_OUTPUT || '.wrangler/cat-whip-acceptance';

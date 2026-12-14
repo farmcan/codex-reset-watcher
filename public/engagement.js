@@ -76,11 +76,11 @@ if (fallback) {
     dailyVisitors.textContent = format.format(data.daily_visitors);
     return data;
   }
-  async function wish() {
+  async function wish(event) {
     taps++;
     displayedWishes++;
     wishes.textContent = format.format(displayedWishes);
-    catFeedback();
+    if (event?.type !== 'wooden-wish') catFeedback();
     feedback.textContent = text(`本页已求重置 ${format.format(taps)} 次`, `${format.format(taps)} wishes this visit`);
     const eventId = crypto.randomUUID();
     try {
@@ -93,6 +93,7 @@ if (fallback) {
     }
   }
   button.addEventListener('click', wish);
+  button.addEventListener('wooden-wish', wish);
   catButton?.addEventListener('click', wish);
   // Visible pages keep the session alive; returning after a 30-minute gap starts one.
   if (storedVisitor) {

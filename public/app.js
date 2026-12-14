@@ -1079,9 +1079,26 @@ function renderLive(status) {
   renderResetClock(status, cachedHistory);
   renderSignals(status);
   renderSystem(status);
+  const current = currentSignals(status)[0];
+  const confirmations = (status.live.signals || [])
+    .filter(s => !s.superseded_by_post_id && s.event_type === "explicit_reset" &&
+      ["A1", "A2"].includes(s.source_tier) && Date.parse(s.created_at) <= Date.now())
+    .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  const prior = confirmations[0];
+  const detail = {
+    source: sourceHealth(status), snapshot: PAGES_SNAPSHOT, overall: status.live.overall,
+    confirmations, current: current ? eventLabel(current) : null,
+    ding: dingTalkNeedsAttention(status.live.dingtalk) ? "degraded" : status.live.dingtalk?.status, feishu: status.live.webhook_channels?.feishu?.status,
+    qq: status.live.webhook_channels?.qq_group?.status,
+    announcement: current?.event_type === "scheduled_reset" && !scheduledTimePassed(current) &&
+      ["A1", "A2"].includes(current.source_tier),
+    confirmation: prior
+  };
+  document.dispatchEvent(new CustomEvent("watcher:status", {detail}));
 }
 
 function showLoadFailure(initial, error) {
+  document.dispatchEvent(new CustomEvent("watcher:status", { detail: {source: initial ? "down" : "stale"} }));
   document.querySelector("#health-dot").className = `status-dot ${initial ? "down" : "stale"}`;
   document.querySelector("#health-label").textContent = initial
     ? ui("页面无法读取监控 API", "The page cannot read the monitoring API")
@@ -1130,7 +1147,8 @@ async function load() {
 }
 
 async function refreshLive() {
-  if (refreshInFlight || !cachedHistory) return;
+  if (refreshInFlight) return;
+  if (!cachedHistory) return load();
   refreshInFlight = true;
   try {
     const status = await fetchJson("status");

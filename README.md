@@ -27,6 +27,12 @@
 
 </details>
 
+## 重置寺
+
+[打开 3D 寺院](https://resetcat.pages.dev/?view=temple) · [旧版看板](https://resetcat.pages.dev/?view=classic) · [操作与建模参考](docs/reset-temple.md)
+
+点主殿敲木鱼，点钟楼接收提醒，点藏经阁看原帖。右上角一键切换版本，浏览器会记住选择。
+
 ## 直接使用
 
 1. **看信号**：[打开雷达](https://codex-reset-watcher.weican16hit.workers.dev/)，查看当前判断和每轮事件的证据。

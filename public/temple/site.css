@@ -1,0 +1,211 @@
+@font-face{font-family:TempleBrush;font-display:swap;src:url(brush.woff2) format('woff2')}
+#enter-temple{padding:7px 12px;white-space:nowrap;text-decoration:none;color:var(--accent);font-size:14px;font-weight:bold;border:1px solid var(--line);border-radius:18px;background:white}
+@media(max-width:850px){#enter-temple{font-size:12px;padding:6px 8px}.header-actions{gap:7px}}
+@media(max-width:460px){.site-header .github-star{display:none}.site-header .brand small{display:none}.site-header .brand{gap:6px;font-size:14px}}
+@media(max-width:355px){.site-header .brand img{display:none}}
+html.temple{color-scheme:light;scroll-behavior:auto;--ink:#352419;--muted:#79634c;--line:#e7d9c1;--paper:#fffaef;--surface:#fffefa;--accent:#b13923;--accent-soft:#fae7cc;--shadow:0 10px 30px #59331512;--song:"Songti SC","Noto Serif CJK SC","STSong","Source Han Serif SC",serif}
+.temple body{overflow:hidden;background:#ffe5b8}
+.temple body>:is(main,header,nav,footer){display:none}
+#monastery{position:relative;isolation:isolate;width:100%;height:100vh;height:100dvh;overflow:hidden;background:#f6e6d1;color:var(--ink);-webkit-tap-highlight-color:transparent}
+#monastery [hidden]{display:none!important}
+.garden,.garden canvas,.pins{position:absolute;inset:0;width:100%;height:100%}
+.garden{background:center/100% 100% no-repeat url('courtyard.webp');isolation:isolate}
+.garden canvas{opacity:0;transition:opacity .34s}
+.live .garden canvas{opacity:1}
+.courtyard{cursor:grab;touch-action:none}
+.courtyard:active{cursor:grabbing}
+.promised .garden{filter:saturate(1.1) brightness(1.035)}
+#monastery svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#monastery :is(button,a,summary):focus-visible{outline:3px solid #146669;outline-offset:3px}
+#monastery button{cursor:pointer}
+#monastery button:disabled{cursor:default;opacity:.64}
+#monastery :where(.temple-top,.temple-bottom,.inscription,.pins,.roofline,#directory,#fish,#sticks,#bell-note) :is(button,a),#strike{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;color:inherit;font:inherit;line-height:1.3;text-decoration:none;padding:0;touch-action:manipulation}
+.temple-top,.temple-bottom,.inscription,.pins{position:absolute;pointer-events:none;left:0;right:0;display:flex;align-items:center;user-select:none}
+#monastery :is(.temple-top,.temple-bottom,.inscription,.pins) :is(button,a){pointer-events:auto}
+.temple-top{top:0;justify-content:space-between;padding:clamp(15px,3vh,32px) clamp(24px,3vw,60px)}
+#monastery .identity{gap:10px;font-weight:700;font-size:17px;letter-spacing:.02em}
+.identity img{width:38px;height:38px;object-fit:cover;border-radius:12px;box-shadow:inset 0 0 1px #704018,0 2px 6px #553c2521}
+.temple-actions{display:flex;align-items:center;gap:8px}
+#monastery .temple-actions :is(a,button){min-height:38px;min-width:38px;font-size:14px;font-weight:600;transition:background .15s;border-radius:30px}
+#monastery .temple-actions #to-classic{padding:0 15px;background:#fffaf280;border:1px solid #835f3f4d}
+#monastery #to-classic svg{width:16px}
+#monastery .temple-actions [data-act=guide]{background:#432d20;color:#fff5df}
+#monastery .temple-actions :is(a,button):hover,#monastery #to-classic:hover{background:#fff6df;color:#a8371c}
+.inscription{top:clamp(25px,5vh,70px);flex-direction:column;text-align:center;text-shadow:0 1px 8px #ffedd5}
+.inscription h1{display:flex;align-items:flex-start;margin:0 0 1.2vh;line-height:1.03;font-family:TempleBrush,var(--song);font-weight:normal;letter-spacing:.075em;font-size:clamp(48px,8.1vh,100px);color:#372117;transform:translateX(.14em)}
+.inscription h1 span{color:#fff4d7;background:#ad3323;writing-mode:vertical-rl;text-shadow:none;font-size:.24em;padding:.19em .13em;border:1px solid #fff0ca;outline:1px solid #ad3323;border-radius:3px;transform:rotate(4deg);margin:.41em 0 0 .15em}
+html[lang=en] .inscription h1{font-family:Georgia,serif;font-size:clamp(35px,5.9vh,72px);letter-spacing:-.05em}
+html[lang=en] .inscription h1 span{font:16px TempleBrush;margin-left:12px}
+#monastery .inscription .oracle{min-height:29px;font-size:clamp(15px,2.05vh,23px);letter-spacing:.015em;font-weight:600}
+#monastery .inscription button:hover{text-decoration:underline;text-underline-offset:4px}
+#monastery .oracle svg{width:16px}
+.oracle i{width:8px;height:8px;border-radius:50%;background:#bf602b;box-shadow:0 0 0 4px #b65c2717;margin-right:5px}
+.oracle i.ok{background:#537155;box-shadow:0 0 0 4px #5371551f}
+#monastery .inscription .since{font-size:clamp(12px,1.55vh,16px);font-weight:500;color:#725237;margin-top:3px;letter-spacing:.025em;white-space:pre}
+#monastery .pins button{position:absolute;transform:translate(-50%,-100%);background:#291a13df;color:#fff4d6;font-weight:600;font-size:15px;letter-spacing:.08em;white-space:nowrap;border-radius:26px;padding:10px 17px;border:1px solid #f8d494;box-shadow:inset 0 0 0 3px #4129194d,0 2px 9px #21130342;transition:background-color .2s}
+#monastery .pins button:hover{background:#ad3520}
+#monastery .pins svg{width:18px;height:18px;color:#ffda8e}
+.pins button::after,.pins button::before{content:'';position:absolute;left:50%;top:100%;border-left:1px solid #ffe2ac;height:21px}
+.pins button::after{height:6px;width:6px;border-radius:50%;background:#fff8dc;box-shadow:0 0 0 3px #ffcc8569,0 0 9px #ffb44c;transform:translate(-50%,20px)}
+#monastery .pins [data-open=wish]{left:50%;top:47%;background:#aa321af2}
+#monastery .pins [data-open=wish]:hover{background:#822114}
+.pins [data-open=subscribe]{left:22%;top:53%}
+.pins [data-open=history]{left:78%;top:54%}
+.temple-bottom{bottom:calc(clamp(19px,3.2vh,40px) + env(safe-area-inset-bottom));justify-content:center;padding:0 3vw}
+.temple-nav,.camera,#monastery .votive{border-radius:62px;box-shadow:0 12px 35px #20251526,0 1px 3px #180c0033,inset 0 0 0 3px #fff9e987;background:#fff8e8f5;border:1px solid #ebd4ac;display:flex;align-items:center}
+.temple-nav{padding:7px 15px;gap:3px}
+#monastery .temple-nav button{height:62px;min-width:clamp(80px,7.3vw,128px);font-size:14px;font-weight:600;flex-direction:column;gap:5px;border-radius:55px;transition:background .2s;position:relative}
+#monastery .temple-nav button:hover,#monastery .camera button:hover{background:#eddfc9}
+#monastery .temple-nav button[data-open=wish]{background:#a9341b;color:#fff7d9;min-width:0;width:79px;height:79px;margin:-19px 11px -7px;box-shadow:0 0 0 5px #fff5d9,0 5px 14px #63220e45,inset 0 0 0 3px #a9341b,inset 0 0 0 4px #ffdc8e94}
+#monastery .temple-nav button[data-open=wish]:hover{background:#c74b2a}
+#monastery .temple-nav button[data-open=wish] svg{width:26px;height:26px}
+#monastery .votive,.camera{position:absolute;font-size:13px;bottom:9px}
+#monastery .votive{left:3vw;padding:12px 17px;font-weight:600;gap:8px}
+.votive svg{color:#357254}
+.votive.warn svg{color:#bc5522}
+#monastery .camera{right:3vw;padding:2px}
+#monastery .camera button{height:40px;width:40px;border-radius:50%}
+#monastery .camera svg{width:18px}
+#monastery dialog{border:1px solid #ffefcd;width:min(900px,94vw);max-width:none;padding:0;max-height:90vh;max-height:90dvh;overflow:hidden;border-radius:23px;color:var(--ink);background:var(--paper);box-shadow:inset 0 0 0 3px #efdcbb,0 22px 130px #2319134d}
+#monastery dialog[open]{display:flex;flex-direction:column;animation:arrival .24s ease-out}
+#monastery dialog::backdrop{background:#291a125c;backdrop-filter:blur(6px)}
+@keyframes arrival{from{transform:translateY(15px);opacity:.3}}
+#monastery dialog:is([data-room=cat],[data-room=wish],[data-room=quota]){width:min(465px,94vw)}
+#monastery dialog[data-room=subscribe]{width:min(730px,94vw)}
+.roofline{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:12px 18px;background:linear-gradient(to bottom,#fcf0da,#fff6e6)}
+#monastery .roofline button{width:37px;height:37px;border:1px solid #e3d2b3;border-radius:50%;background:#fffdfa88}
+#monastery .roofline button:hover{background:white}
+#monastery .roofline h2{font:700 21px/1.4 var(--song);margin:0;text-align:center;letter-spacing:.035em}
+#room-body{padding:21px clamp(18px,3vw,35px) 28px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#dbae81 transparent;overflow-wrap:anywhere}
+#room-body section,#room-body .boundary,#room-body .update-status{padding:14px 0;margin:0;border:0}
+#room-body .section-heading{margin-bottom:16px}
+#room-body .section-heading h2,#room-body .reset-time-heading h2{font-size:22px;letter-spacing:0}
+#room-body #latest,#room-body .system-grid,#room-body .source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#room-body #latest>*{padding:20px;min-height:auto}
+#room-body #latest strong,#room-body #latest h2{font-size:22px}
+#room-body #subscribe{display:block}
+#room-body .subscribe-intro{display:none}
+#room-body .notification-channel{border-radius:12px}
+#room-body .notification-channel summary{min-height:70px}
+#room-body .issue{color:var(--accent)}
+#room-body .hero-visual{width:min(270px,100%);margin:5px auto 23px;display:block;transform:none}
+#room-body .hero-engagement{margin:0}
+#room-body .whip-row,#room-body .site-engagement{justify-content:center}
+#room-body :is(.whip-feedback,.engagement-note){text-align:center;font-size:13px;line-height:1.6;margin:6px 0}
+#fish,#bell-note,#sticks,#account{text-align:center}
+#monastery #strike{position:relative;border-radius:22px;display:block;width:100%;background:center/contain no-repeat url(fish.webp);cursor:pointer;user-select:none}
+#monastery #strike.carved{background:none}
+#strike canvas{display:block;width:100%;height:clamp(165px,32vh,270px)}
+#strike span{position:absolute;top:20%;left:52%;font-family:var(--song);font-weight:800;color:var(--accent);animation:rise .68s ease both;pointer-events:none}
+@keyframes rise{to{transform:translateY(-65px);opacity:0}}
+#monastery .vermilion,#monastery #room-body .vermilion{display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;background:var(--accent);color:#fff8e3;padding:12px 26px;border-radius:28px;text-decoration:none}
+#monastery #room-body .vermilion:hover{background:#952d17}
+#counter{font-size:17px;font-weight:700;margin:16px auto 5px;font-family:var(--song)}
+#fish p,#bell-note p,#account p{color:var(--muted);font-size:14px;margin:0 0 10px}
+#bell-note strong{display:block;font:700 28px var(--song);margin:0 0 8px}
+#monastery #room-body #channel-health,#monastery #fish [data-open=cat]{font-size:14px;color:var(--accent);font-weight:bold;line-height:1.8}
+#directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#monastery #directory button{font-size:15px;border:1px solid var(--line);border-radius:13px;background:#fffdf7;min-height:70px;padding:10px}
+#monastery #directory button:hover{border-color:#b76d43}
+#monastery #directory a{font-size:13px;color:var(--muted)}
+#room-body footer{width:100%;padding:14px 0;margin:12px 0}
+#room-body footer p,#room-body .boundary{font-size:13px}
+#room-body #account a{margin:16px auto;display:block}
+#sticks{padding-bottom:18px}
+.slip{text-align:left;margin-bottom:15px}
+#monastery .slip article{padding:22px;background:linear-gradient(115deg,#f7ebd3,#fff8e9);box-shadow:none}
+@media(max-width:920px){
+  #monastery .votive span{display:none}
+  #monastery .votive{padding:12px}
+  .temple-nav{padding:6px 10px}
+  #monastery .temple-nav button{min-width:73px;font-size:13px}
+  #monastery .camera{right:2vw}
+  #monastery .camera button{width:32px}
+  .temple-actions{gap:4px}
+  #monastery .identity{font-size:14px}
+  #monastery .pins button{font-size:13px;padding:9px 13px}
+}
+@media(max-aspect-ratio:1/1){
+  .garden{background-image:url('courtyard-mobile.webp')}
+  .inscription{top:12vh;top:12dvh}
+  .inscription h1{font-size:clamp(56px,8.7vh,105px)}
+  .pins [data-open=subscribe]{left:15%;top:48%}
+  .pins [data-open=history]{left:85%;top:48%}
+  #monastery .pins [data-open=wish]{top:39%}
+}
+@media(max-width:720px){
+  .temple-top{padding:12px}
+  .identity img{width:30px;height:30px;border-radius:9px}
+  #monastery .identity{font-size:13px;gap:7px}
+  .temple-actions{gap:3px}
+  #monastery .temple-actions :is(a,button){min-width:31px;min-height:34px;font-size:12px}
+  #monastery .temple-actions svg{width:17px}
+  #monastery #to-classic svg{display:none}
+  #monastery .temple-actions #to-classic{padding:0 10px}
+  #monastery .inscription .oracle{font-size:15px}
+  #monastery .pins button{font-size:13px;letter-spacing:.02em;padding:8px 12px;gap:5px}
+  #monastery .pins svg{display:none}
+  #monastery .pins button::before{height:12px}
+  #monastery .pins button::after{transform:translate(-50%,11px)}
+  #monastery .temple-nav{width:min(95vw,425px);gap:0;padding:5px 3px}
+  #monastery .temple-nav button{min-width:0;flex:1;font-size:12px;height:56px}
+  #monastery .temple-nav button[data-open=wish]{width:64px;height:64px;flex:none;margin:-11px 2px -3px}
+  #monastery .temple-nav button[data-open=wish] svg{width:22px;height:22px}
+  #monastery .camera,#monastery .votive{bottom:calc(100% + 16px);right:4vw;padding:2px}
+  #monastery .camera button{width:35px;height:35px}
+  #monastery .votive{left:4vw;right:auto;padding:10px}
+  #monastery .votive span{display:inline;font-size:12px}
+  #monastery .votive svg{width:17px;height:17px}
+  #monastery .roofline h2{font-size:18px}
+  #monastery .roofline{padding:11px 13px}
+  #room-body{padding:15px 16px 20px}
+  #monastery #directory{grid-template-columns:1fr 1fr;gap:8px}
+  #monastery #directory button{font-size:13px}
+  #room-body #latest,#room-body .system-grid,#room-body .source-grid{grid-template-columns:1fr}
+  #room-body .channel-content.has-qr{grid-template-columns:1fr}
+  #room-body .subscribe-options{gap:7px;grid-template-columns:1fr 1fr}
+  #room-body .notification-channel summary{padding:9px;gap:6px}
+  #room-body .channel-chevron{margin-left:auto}
+  #room-body .channel-mark{width:27px;height:27px}
+  #room-body .channel-label strong{font-size:14px}
+  #room-body .channel-label span{font-size:11px}
+  #room-body .slip article{padding:14px}
+  html[lang=en] #monastery .identity span{display:none}
+}
+@media(max-width:370px){#monastery .identity span{display:none}#monastery .pins button{padding:7px 8px}}
+@media(max-height:600px) and (orientation:landscape){
+  .inscription{top:4px}.inscription h1{font-size:33px;margin-bottom:1px}
+  #monastery .inscription .oracle{font-size:12px;min-height:20px}
+  #monastery .inscription .since{display:none}
+  #monastery .identity span{display:none}
+  #monastery .temple-nav button{height:43px;min-width:66px;font-size:11px}
+  #monastery .temple-nav button[data-open=wish]{width:54px;height:54px}
+  #monastery .pins button{font-size:12px;padding:6px 11px}
+  #monastery .pins button::before,#monastery .pins button::after{display:none}
+  .temple-bottom{bottom:7px}
+  #monastery .camera,#monastery .votive{bottom:1px}
+  #monastery .votive{right:auto;left:5px}
+  #monastery .votive span{display:none}
+}
+@media(prefers-reduced-motion:reduce){#monastery *{animation:none!important;transition:none!important}}
+
+#monastery #fish [data-open=cat] img{border-radius:7px;object-fit:cover}
+#record-book{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));padding-bottom:22px;border-bottom:1px solid var(--line)}
+#record-book b{grid-column:1/-1;margin-bottom:6px}
+#record-book a{color:#64381a;text-decoration:none;font-variant-numeric:tabular-nums;padding:12px 14px;border-radius:9px;border:1px solid var(--line);font-size:14px;background:#fffefa}
+#record-book a:hover{border-color:var(--accent)}
+#room-body .boundary{background:var(--accent-soft);padding:16px}
+#room-body .current-card{flex-direction:column;align-items:flex-start;gap:12px}
+#room-body .current-card a{white-space:normal}
+@media(min-width:1000px){
+  #monastery.live dialog[data-room=subscribe]{margin:auto 3vw auto auto;width:min(48vw,680px)}
+  #monastery.live dialog[data-room=subscribe]::backdrop{backdrop-filter:none;background:linear-gradient(90deg,#26181103 15%,#21140b66)}
+  #monastery.live dialog[data-room=subscribe] .subscribe-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #monastery.live:has(dialog[open][data-room=subscribe]) :is(.pins,.inscription,.temple-top,.temple-bottom){visibility:hidden}
+  #monastery.live dialog[data-room=subscribe] .channel-content.has-qr{padding-inline:0;gap:13px}
+}
+@media(min-width:1150px){
+  #monastery.live dialog[data-room=history]{margin:auto 3vw auto auto;width:min(51vw,760px)}
+  #monastery.live dialog[data-room=history]::backdrop{backdrop-filter:none;background:linear-gradient(90deg,#26181103 15%,#21140b66)}
+  #monastery.live:has(dialog[open][data-room=history]) :is(.pins,.inscription,.temple-top,.temple-bottom){visibility:hidden}
+}

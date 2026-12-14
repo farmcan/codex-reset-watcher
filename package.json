@@ -16,11 +16,16 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply codex-reset-watcher-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply codex-reset-watcher-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply codex-reset-watcher-db --remote",
+    "build:temple": "esbuild temple/world.js --bundle --minify --format=esm --target=es2020 --outfile=public/temple/world.mjs",
+    "posters:temple": "node scripts/temple-posters.mjs",
+    "test:temple": "node scripts/check-temple.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260831.1",
+    "esbuild": "0.28.1",
     "playwright": "1.65.0",
+    "three": "0.180.0",
     "typescript": "7.0.2",
     "vis-timeline": "8.5.6",
     "vitest": "4.1.11",
