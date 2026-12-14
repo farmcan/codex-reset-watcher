@@ -31,7 +31,7 @@
 
 [打开 3D 寺院](https://resetcat.pages.dev/?view=temple) · [旧版看板](https://resetcat.pages.dev/?view=classic) · [操作与建模参考](docs/reset-temple.md)
 
-点主殿敲木鱼，点钟楼接收提醒，点藏经阁看原帖。右上角一键切换版本，浏览器会记住选择。
+点「[走进大殿](https://resetcat.pages.dev/?view=temple#hall)」从雪桥入寺，途中随时可以自己走。大殿里能敲木鱼、看祈福牌、在莲纹砖底留名，院里可以上香。钟楼接收提醒，藏经阁看原帖。右上角一键切换版本，浏览器会记住选择。
 
 ## 直接使用
 

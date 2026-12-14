@@ -64,7 +64,7 @@ export function createCurvedRoofGeometry(options: CurvedRoofOptions): CurvedRoof
     const lift = upturn * Math.pow(Math.max(0, Math.min(1, edge)), 8) * (0.38 + 1.5 * corner);
     // Roofs also lift slightly along the middle of the side eaves.
     if (shape !== 'pyramid') {
-      h += upturn * 0.18 * Math.pow(v, 8) * Math.pow(1 - u, 1.2);
+      h += upturn * 0.18 * Math.pow(v, 8) * Math.pow(Math.max(0, 1 - u), 1.2);
     }
     return h + lift;
   };

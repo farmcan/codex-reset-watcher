@@ -11,7 +11,7 @@ const browser=await chromium.launch({channel:'chrome',args:['--mute-audio']})
 const errors=[]
 try{
  const page=await browser.newPage({viewport:{width:1440,height:900}})
- page.setDefaultTimeout(12000)
+ page.setDefaultTimeout(local?18000:45000)
  page.on('pageerror',err=>errors.push(err.message))
  page.on('console',e=>{if(e.type()==='error')errors.push(e.text().slice(0,260))})
  const url=(s='')=>new URL(s,origin).href

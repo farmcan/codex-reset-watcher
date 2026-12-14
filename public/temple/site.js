@@ -89,6 +89,20 @@ function mount(){
       </nav>
       <div class="camera">${ctl('out','minus',t('拉远','Zoom out'))}${ctl('home','home',t('视角复位','Recenter'))}${ctl('in','plus',t('拉近','Zoom in'))}</div>
     </div>
+    <section class="walk-ui" aria-label="${t('寺内漫游','Temple walk')}">
+      <button data-overview>‹　${t('全景','Overview')}</button>
+      <nav aria-label="${t('带我去','Walk to')}">
+        ${Object.entries({gate:t('石桥','Bridge'),incense:t('上香','Incense'),hall:t('大殿','Hall'),tile:t('留名','Tile'),tablets:t('牌位','Tablets'),subscribe:t('钟楼','Bell'),history:t('藏经阁','Books')}).map(([k,label])=>'<button data-walk="'+k+'">'+label+'</button>').join('')}
+      </nav>
+      <button class="walk-stick" aria-label="${t('拖动摇杆行走','Drag joystick to walk')}"><i></i></button>
+      <div class="walk-help">
+        <span class="keyboard">${t('WASD 行走　·　拖动环顾　·　E 互动','WASD to walk · Drag to look · E to interact')}</span>
+        <span class="touch">${t('左手摇杆行走　·　右手滑动环顾','Drag stick to walk · Swipe to look')}</span>
+      </div>
+      <button data-stop>${t('停下','Stop')}</button>
+      <button data-interact hidden></button>
+      <output class="walk-message" hidden aria-live="polite"></output>
+    </section>
     <dialog aria-labelledby="room-title">
       <div class="roofline"><button data-act="guide" aria-label="${titles.menu}">${icon('menu')}</button><h2 id="room-title"></h2>${ctl('close','close',t('关闭','Close'))}</div>
       <div id="room-body"></div>
@@ -167,11 +181,12 @@ function mount(){
     }
     $('[data-act=tap]',app).disabled=strike.disabled=$('#like-button').disabled
   }
-  function tap(){
+  function tap(inHall=false){
     if($('#like-button').disabled)return
-    if(!paused)fish?.knock()
+    if(!paused&&inHall!==true)fish?.knock()
     sound()
     $('#like-button').dispatchEvent(new Event('wooden-wish'))
+    if(inHall===true)return true
     const word=document.createElement('span')
     word.textContent=t('功德 +1','Wish +1')
     if(strike.childElementCount>7)strike.lastElementChild.remove()
@@ -218,9 +233,28 @@ function mount(){
     if(hash.startsWith('join-'))return 'subscribe'
     return hash
   }
+  function walk(key){
+    if(!world)return
+    world.walker.enter(key)
+  }
+  function exit(){
+    world?.walker.leave()
+    world?.focus()
+    history.replaceState(null,'',location.pathname+location.search)
+  }
+  function enter(){
+    history.pushState(null,'','#hall')
+    walk('hall')
+  }
   function route(){
     const hash=location.hash.slice(1),id=hashRoom(hash)
-    if(!Object.hasOwn(rooms,id)){if(modal.open)modal.close();return}
+    if(!Object.hasOwn(rooms,id)){
+      if(modal.open)modal.close()
+      if(['hall','walk'].includes(hash)){
+        if(!world?.walker.active)walk(hash==='hall'?'hall':null)
+      }else world?.walker.leave()
+      return
+    }
     open(id)
     if(hash.startsWith('join-')){
       const channel=document.getElementById(hash)
@@ -239,7 +273,7 @@ function mount(){
   modal.addEventListener('close',()=>{
     if(modal.open)return // close is queued, and a different room may already be open.
     clearTimeout(hold);focusKey='';restore();world?.setVisible(true);world?.focus()
-    if(Object.hasOwn(rooms,hashRoom(location.hash.slice(1)))) history.replaceState(null,'',location.pathname+location.search)
+    if(Object.hasOwn(rooms,hashRoom(location.hash.slice(1)))) history.replaceState(null,'',world?.walker.active?'#walk':location.pathname+location.search)
   })
   modal.addEventListener('click',e=>{
     if(e.target!==modal)return
@@ -255,7 +289,8 @@ function mount(){
   app.addEventListener('click',e=>{
     const b=e.target.closest('button,a')
     if(!b)return
-    if(b.dataset.open)go(b.dataset.open)
+    if(world&&b.closest('.pins')&&b.dataset.open==='wish')enter()
+    else if(b.dataset.open)go(b.dataset.open)
     else if(b.dataset.act)actions[b.dataset.act]?.()
     else if(b.getAttribute('href')?.startsWith('#')&&Object.hasOwn(rooms,b.hash.slice(1))){
       e.preventDefault();go(b.hash.slice(1))
@@ -263,7 +298,9 @@ function mount(){
   })
   window.addEventListener('hashchange',route)
   window.addEventListener('keydown',e=>{
-    if(!modal.open&&e.key==='Escape')world?.focus()
+    if(!modal.open&&!document.querySelector('#temple-tile[open]')&&e.key==='Escape'){
+      if(world?.walker.active)exit();else world?.focus()
+    }
   })
   const counter=$('#counter',app)
   const totals=()=>counter.textContent=t('全站已求重置 ','Wishes so far · ')+$('#like-count').textContent+t(' 次','')
@@ -326,7 +363,8 @@ function mount(){
     }
   })
   function fallback(){
-    app.classList.remove('live')
+    app.classList.remove('live','walking')
+    $('.pins [data-open=wish] span',app).textContent=t('敲木鱼','Wooden fish')
     $('.camera',app).hidden=true
     $('[data-act=pause]',app).hidden=true
     for(const pin of $('.pins',app).children){pin.hidden=false;pin.removeAttribute('style')}
@@ -336,9 +374,12 @@ function mount(){
   canvas.addEventListener('webglcontextlost',()=>{world?.destroy();world=null;fallback()})
   import('./world.mjs').then(m=>{
     module3d=m
-    world=m.startWorld({canvas,sky:$('.sky',app),spots:$('.pins',app),activate:go})
+    world=m.startWorld({canvas,sky:$('.sky',app),spots:$('.pins',app),app,tap:()=>tap(true),exit,activate:key=>key==='wish'?enter():go(key)})
     world.pause(paused)
     app.classList.add('live')
+    const gate=$('.pins [data-open=wish]',app)
+    gate.innerHTML=icon('home')+'<span>'+t('走进大殿','Walk inside')+'</span>'+icon('next')
+    if(['#walk','#hall'].includes(location.hash))route()
     if(focusKey){world.focus(focusKey);clearTimeout(hold);hold=setTimeout(()=>world?.setVisible(false),1200)}
     if(focusKey==='wish')showFish()
   }).catch(error=>{console.warn('Temple still view',error);fallback()})

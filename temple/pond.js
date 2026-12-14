@@ -19,7 +19,7 @@ function skyline() {
       ctx.fillStyle = color
       ctx.fillRect(x - w / 2, y, w, h)
     }
-    rect(0, 0, 32, 12, '#ede4c6')
+    rect(0, 0, 32, 12, '#daeaf8')
     const roof = (x, y, r, h) => {
       ctx.beginPath()
       ctx.moveTo(x - r, y + .43)
@@ -27,7 +27,7 @@ function skyline() {
       ctx.quadraticCurveTo(x + r * .78, y + .35, x + r * .42, y + h)
       ctx.lineTo(x - r * .42, y + h)
       ctx.quadraticCurveTo(x - r * .78, y + .35, x - r, y + .43)
-      ctx.fillStyle = '#24393c'; ctx.fill()
+      ctx.fillStyle = '#dceeff'; ctx.fill()
       ctx.strokeStyle = '#b58237'; ctx.lineWidth = .08; ctx.stroke()
     }
     let seed = 391
@@ -37,7 +37,7 @@ function skyline() {
         for (let i = 0; i < 100; i++) {
           const a = rand() * 6.28, r = rand()
           const y = 4.3 + Math.sin(a) * r * 3.6
-          const c = (side < 0) === (x < 10) ? ['#e28012', '#ffc349'] : ['#ae260f', '#f25813']
+          const c = (side < 0) === (x < 10) ? ['#425768', '#9ab7cd'] : ['#c5dbe8', '#5e727d']
           rect(x * side + Math.cos(a) * r * 2.3, y, .65 + rand(), .93, c[i % 2])
         }
       }
@@ -153,7 +153,7 @@ vec3 paintPond(vec3 light) {
   float lightLevel = clamp(light.r, .36, 1.25);
   float nearBank = 1. - smoothstep(4.3, 7.3, p.y + wave.x * .45);
   float nearBridge = (1. - smoothstep(1.42, 2.2, abs(p.x))) * (1. - smoothstep(11.86, 12.68, p.y));
-  vec3 water = mix(vec3(.023,.144,.145), vec3(.055,.313,.262),
+  vec3 water = mix(vec3(.038,.124,.194), vec3(.165,.316,.365),
                    .63 + slow.b * 1.35 + wave.g * .25);
   water *= 1. - nearBank * .39 - nearBridge * .46;
   vec3 eyeRay = (pondPoint - cameraPosition) / max(cameraPosition.z - pondPoint.z, .01);
@@ -166,7 +166,7 @@ vec3 paintPond(vec3 light) {
   water += vec3(.026,.036,.029) * smoothstep(.065,.27, fast.r + wave.b*.53);
   float offset = eyeRay.x - .117 + wave.g * .14;
   float path = exp(-25. * offset * offset);
-  water += vec3(.16,.092,.021) * path * (.58 + slow.g);
+  water += vec3(.094,.134,.145) * path * (.58 + slow.g);
   water *= lightLevel * (1. - .46 * smoothstep(12., 28., p.y));
 
   if (p.y > 5. && p.y < 17. && abs(p.x) < 8.2) {

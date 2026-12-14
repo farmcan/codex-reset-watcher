@@ -3,10 +3,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Original procedural mokugyo. The opening and its rounded lips are part of
 // the shell geometry. No external models, textures, audio or UI are needed.
-export function createFish(canvas) {
-  const renderer = new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
-  renderer.setClearColor(0, 0);
-  const scene = new THREE.Scene();
+export function createFish(canvas, embedded) {
+  const renderer = embedded?.renderer ?? new THREE.WebGLRenderer({canvas, alpha:true, antialias:true});
+  if(!embedded)renderer.setClearColor(0, 0);
+  const scene = embedded?.group ?? new THREE.Scene();
   const camera = new THREE.OrthographicCamera(-3, 3, 2, -2, .1, 30);
   const vec = (x,y,z) => new THREE.Vector3(x,y,z);
   const {sin, cos, PI, abs, sqrt, pow} = Math;
@@ -259,13 +259,15 @@ export function createFish(canvas) {
   shade(scene,0,.008,.068,4.48,4.28,.37);
   shade(scene,0,.015,.04,3.67,3.69,.52);
 
-  scene.add(new THREE.HemisphereLight(0xfff0da,0xffb992,1.35));
-  function light(color,intensity,x,y,z) {
-    const l=new THREE.DirectionalLight(color,intensity); l.position.set(x,y,z); scene.add(l);
+  if(!embedded){
+    scene.add(new THREE.HemisphereLight(0xfff0da,0xffb992,1.35));
+    function light(color,intensity,x,y,z) {
+      const l=new THREE.DirectionalLight(color,intensity); l.position.set(x,y,z); scene.add(l);
+    }
+    light(0xfff1dd,2.03,-4,6,3);
+    light(0xffda9a,1.78,1,3,-4);
+    light(0xd1e5ff,.8,4,2,3);
   }
-  light(0xfff1dd,2.03,-4,6,3);
-  light(0xffda9a,1.78,1,3,-4);
-  light(0xd1e5ff,.8,4,2,3);
 
   // Batch small carvings, braid and filigree by material before the first draw.
   for(const parent of [base,drum,shaft]){
@@ -288,7 +290,7 @@ export function createFish(canvas) {
   let frame=0, disposed=false, start=0, initial=0, impulse=0;
   const idle=-.05, contact=.136;
   shaft.rotation.z=idle;
-  function render(){ if(!disposed) renderer.render(scene,camera); }
+  function render(){ if(!disposed && !embedded) renderer.render(scene,camera); }
   function resize(){
     if(disposed)return;
     const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -302,8 +304,8 @@ export function createFish(canvas) {
     camera.lookAt(.10,1.39,0);
     camera.updateProjectionMatrix(); render();
   }
-  const observer=new ResizeObserver(resize);
-  observer.observe(canvas); resize();
+  const observer=embedded ? null : new ResizeObserver(resize);
+  if(observer){observer.observe(canvas); resize();}
   function animate(now){
     const t=Math.max(0,now-start);
     if(t<65){
@@ -328,10 +330,11 @@ export function createFish(canvas) {
   }
   function destroy(){
     if(disposed)return;
-    disposed=true; observer.disconnect(); cancelAnimationFrame(frame);
+    disposed=true; observer?.disconnect(); cancelAnimationFrame(frame);
     const mats=new Set();
     scene.traverse(o=>{if(o.isMesh){o.geometry.dispose();mats.add(o.material);}});
     mats.forEach(m=>{m.map?.dispose();m.dispose();});
+    if(embedded)return;
     // This canvas can be reopened. CanvasTexture uploads set FLIP_Y, which
     // WebGL2 disallows for the next renderer’s placeholder 3D texture.
     const gl=renderer.getContext();

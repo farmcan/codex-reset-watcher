@@ -19,6 +19,7 @@
     "db:migrate:remote": "wrangler d1 migrations apply codex-reset-watcher-db --remote",
     "build:temple": "esbuild temple/world.js --bundle --minify --format=esm --target=es2020 --outfile=public/temple/world.mjs",
     "posters:temple": "node scripts/temple-posters.mjs",
+    "test:walk": "node scripts/check-walk.mjs",
     "test:temple": "node scripts/check-temple.mjs"
   },
   "devDependencies": {

@@ -13,17 +13,13 @@ function randomStream(seed) {
   }
 }
 
-// Four different painted sprays share an atlas. The silhouettes remain open
-// between fine stems, including in the alpha-tested directional shadow.
+// The outlines of the small branches and needles use alpha-tested sprays.
+// Each tree also carries solid snow on the boughs and on the tips.
 function canopyMaterial(kind) {
   if (materials.has(kind)) return materials.get(kind)
-  const pine = kind === 'pine', maple = kind === 'red'
-  const random = randomStream(pine ? 102 : maple ? 201 : 309)
-  const palette = pine
-    ? ['#274f41', '#366647', '#467454', '#538455', '#709b5e', '#8ca963']
-    : maple
-      ? ['#ce2a12', '#ee3113', '#fc4915', '#ff611a', '#ff8624', '#ffa840']
-      : ['#e68e09', '#f7ae08', '#ffc412', '#ffda29', '#ffe950', '#fff394']
+  const pine = kind === 'pine', blossom = kind === 'red'
+  const random = randomStream(pine ? 102 : blossom ? 201 : 309)
+  const palette = ['#204641', '#2d5248', '#306456', '#3e705e', '#4d7f6a', '#619276']
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 512
   const ctx = canvas.getContext('2d')
@@ -31,58 +27,69 @@ function canopyMaterial(kind) {
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(u, v)
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke()
   }
-  function leaf(x, y, length, angle, shade) {
-    ctx.save()
-    ctx.translate(x, y); ctx.rotate(angle)
-    const tone = Math.max(0, Math.min(5, Math.floor(shade)))
-    if (pine) {
-      // Individual pointed needles in spreading tufts.
-      for (let j = -9; j <= 9; j++) {
-        const a = j * .132 + random(-.1, .1)
-        const r = length * random(.6, 1.15)
-        ctx.fillStyle = palette[Math.max(0, Math.min(5, tone + Math.floor(random(-1, 2))))]
-        ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(r * Math.sin(a), -r * Math.cos(a))
-        ctx.lineTo(3, 2); ctx.closePath(); ctx.fill()
-      }
-    } else {
-      ctx.scale(length, length)
-      ctx.fillStyle = palette[tone]
-      ctx.beginPath(); ctx.moveTo(0, 0)
-      for (const side of [-1, 1]) {
-        ctx.save(); ctx.scale(side, 1)
-        if (maple) {
-          ctx.lineTo(.56, .09); ctx.lineTo(.27, -.13)
-          ctx.lineTo(.86, -.38); ctx.lineTo(.33, -.34)
-          ctx.lineTo(.61, -.86); ctx.lineTo(.14, -.52); ctx.lineTo(0, -1.14)
-        } else {
-          ctx.bezierCurveTo(.06, -.23, .49, -.28, .76, -.69)
-          ctx.quadraticCurveTo(.67, -.87, .49, -.84)
-          ctx.quadraticCurveTo(.42, -.98, .27, -.93)
-          ctx.quadraticCurveTo(.15, -1.05, .05, -.99); ctx.lineTo(0, -.75)
-        }
-        ctx.lineTo(0, 0); ctx.restore()
-      }
-      ctx.fill()
-      stroke(0, 0, .1, -.72, 'rgba(255,239,174,.38)', .046)
-    }
-    ctx.restore()
+  const dot = (x, y, r, col) => {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, turn); ctx.fillStyle = col; ctx.fill()
   }
+  function needles(x, y, angle, shade) {
+    const length = random(22, 36)
+    for (let j = -9; j <= 9; j++) {
+      const a = angle + j * .132 + random(-.1, .1)
+      const r = length * random(.6, 1.15)
+      ctx.fillStyle = palette[Math.max(0, Math.min(5, Math.floor(shade + random(-1, 2))))]
+      ctx.beginPath()
+      ctx.moveTo(x - 4 * Math.cos(a), y - 4 * Math.sin(a))
+      ctx.lineTo(x + r * Math.sin(a), y - r * Math.cos(a))
+      ctx.lineTo(x + 4 * Math.cos(a), y + 4 * Math.sin(a))
+      ctx.closePath(); ctx.fill()
+    }
+  }
+  function flower(x, y, r) {
+    const a = random(0, turn)
+    const tint = random() < .5 ? '#ff5b62' : '#ce1531'
+    for (let j = 0; j < 5; j++) {
+      const t = a + turn * j / 5
+      const u = x + r * .57 * Math.cos(t), v = y + r * .57 * Math.sin(t)
+      dot(u, v, r * .525, tint)
+      dot(u, v + 2, r * .34, '#db1634')
+    }
+    dot(x, y, r * .32, '#8f1625')
+    for (let j = 0; j < 5; j++) dot(x + r * .25 * Math.cos(j * 5), y + r * .25 * Math.sin(j * 5), r * .095, '#ffdc78')
+  }
+  ctx.lineCap = 'round'
   for (let tile = 0; tile < 4; tile++) {
     ctx.save()
     ctx.translate((tile % 2) * 256 + 128, (tile >> 1) * 256 + 213)
     ctx.beginPath(); ctx.rect(-123, -208, 246, 246); ctx.clip()
-    ctx.scale(.93, .93)
-    for (let i = -3; i <= 3; i++) {
-      const a = i * .455 + random(-.14, .14)
-      const reach = (175 - Math.abs(i) * 26) * random(.86, 1.01)
-      const x = Math.sin(a) * reach, y = -Math.cos(a) * reach
-      stroke(0, 12, x, y, pine ? '#4b5236' : '#995324', 2.9)
-      for (let n = 0; n < 7; n++) {
-        const t = n / 8 + .2
-        const angle = a + (n === 6 ? 0 : (n % 2 ? 1 : -1) * random(.48, 1.46))
-        const u = x * t + Math.sin(angle) * 9, v = y * t - Math.cos(angle) * 9
-        stroke(x * t, y * t, u, v, pine ? '#555638' : '#b57527', 2.1)
-        leaf(u, v, random(19, 32), angle, t * 3 + random(-1.1, 2.8))
+    if (pine) {
+      ctx.scale(.93, .93)
+      for (let i = -3; i <= 3; i++) {
+        const a = i * .455 + random(-.14, .14)
+        const reach = (175 - Math.abs(i) * 26) * random(.86, 1.01)
+        const x = Math.sin(a) * reach, y = -Math.cos(a) * reach
+        stroke(0, 12, x, y, '#424231', 3)
+        for (let n = 0; n < 7; n++) {
+          const t = n / 8 + .2
+          const angle = a + (n === 6 ? 0 : (n % 2 ? 1 : -1) * random(.48, 1.46))
+          needles(x * t, y * t, angle, t * 3 + random(-1.1, 2.8))
+        }
+      }
+    } else {
+      for (let k = -1; k <= 1; k++) {
+        let x = 0, y = 0
+        const extent = k * random(53, 104), height = random(130, 186)
+        for (let i = 1; i < 5; i++) {
+          const u = extent * i / 4 + random(-11, 11), v = -height * i / 4 + random(-8, 8)
+          stroke(x, y, u, v, '#5d3c36', 7 - i)
+          const h = Math.min(111, Math.max(-111, u + (i % 2 ? 1 : -1) * random(14, 38)))
+          const l = Math.max(-192, v - random(13, 47))
+          stroke(u, v, h, l, '#784239', 3.5)
+          if (random() < .54) stroke(u, v - 3, h, l - 3, '#d7eafa', random(4, 8))
+          if (blossom && random() < .44) {
+            flower(u, v, random(9, 17))
+            if (random() < .7) dot(h, l, random(4, 7), '#e5243d')
+          } else dot(h, l, random(3, 7), '#f1f5ff')
+          x = u; y = v
+        }
       }
     }
     ctx.restore()
@@ -91,8 +98,8 @@ function canopyMaterial(kind) {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 4
   const material = new THREE.MeshLambertMaterial({
-    map: texture, vertexColors: true, side: THREE.DoubleSide, alphaTest: .32,
-    emissive: pine ? 0x0b1912 : maple ? 0x591303 : 0x664000,
+    map: texture, vertexColors: true, side: THREE.DoubleSide, alphaTest: .28,
+    emissive: pine ? 0x061917 : blossom ? 0x3c030b : 0x110e10,
   })
   materials.set(kind, material)
   return material
@@ -125,17 +132,83 @@ function trunkMaterial() {
 }
 
 export function makeTree(kind = 'gold', seed = 1) {
-  const pine = kind === 'pine', maple = kind === 'red'
+  const pine = kind === 'pine', plum = kind === 'red'
   const random = randomStream(Math.imul(seed, 0x7f4a7c15))
   const group = new THREE.Group()
   group.name = 'Temple tree · ' + kind
   const wood = { position: [], color: [], index: [], uv: [] }
   const leaf = { position: [], color: [], index: [], uv: [] }
-  const barkTone = new THREE.Color(pine ? 0x945a3c : maple ? 0x844d39 : 0x98664c)
+  const barkTone = new THREE.Color(pine ? 0x815544 : plum ? 0x704339 : 0x79584b)
+
+
+  const snow = { position: [], color: [], index: [] }
+  const weather = randomStream(seed ^ 0xbd739e)
+  const frost = new THREE.Color(0xe4f3ff), ice = new THREE.Color(0x99afcd)
+  const tone = new THREE.Color()
+  function vertex(p, t) {
+    snow.position.push(p.x, p.y, p.z)
+    tone.copy(ice).lerp(frost, t)
+    snow.color.push(tone.r, tone.g, tone.b)
+  }
+  // Carry a rounded strip of snow on the upper side of a bare bough.
+  function ridge(points, radii) {
+    let axis = V(0, 0, 1)
+    for (let i = 0; i < points.length; i++) {
+      const d = points[Math.min(i + 1, points.length - 1)].clone().sub(points[Math.max(i - 1, 0)])
+      const next = V(d.z, 0, -d.x).normalize()
+      if (i && next.dot(axis) < 0) next.negate()
+      axis = next
+      const r = radii[i], top = r + weather(.029, .084) * (i === 0 || i === points.length - 1 ? .4 : 1)
+      const j = snow.position.length / 3
+      for (const k of [-1, 0, 1]) {
+        const p = points[i].clone().addScaledVector(axis, k * (r + .017))
+        p.y += k === 0 ? top : r * .36
+        vertex(p, k === 0 ? 1 : .33)
+      }
+      if (i) for (const k of [j, j + 1]) snow.index.push(k - 3, k, k + 1, k - 3, k + 1, k - 2)
+    }
+  }
+  // Uneven rolled edges and clustered smaller overhangs break the snow line.
+  function mound(center, radius, height, segments) {
+    const phase = weather(0, turn), shape = weather(.62, 1.12), slope = weather(-.32, .32)
+    const index = snow.position.length / 3
+    vertex(center.clone().add(V(0, height, 0)), 1)
+    const jitter = Array.from({ length: segments }, () => weather(.84, 1.16))
+    for (let ring = 0; ring < 3; ring++) {
+      const r = [ .63, 1, .81 ][ring] * radius
+      const h = [ .79, .22, -.24 ][ring] * height
+      const base = snow.position.length / 3
+      for (let i = 0; i < segments; i++) {
+        const a = turn * i / segments + phase
+        const p = center.clone().add(V(r * Math.cos(a), h + height * (slope * Math.cos(a) + weather(-.12, .12)), r * Math.sin(a) * shape).multiplyScalar(jitter[i]))
+        vertex(p, [1, .81, .12][ring])
+        const j = base + i, k = base + (i + 1) % segments
+        if (ring) snow.index.push(j - segments, k - segments, j, k - segments, k, j)
+        else snow.index.push(index, k, j)
+      }
+    }
+    const base = snow.position.length / 3
+    vertex(center.clone().add(V(0, -height * .38, 0)), 0)
+    for (let i = 0; i < segments; i++) snow.index.push(base, base - segments + i, base - segments + (i + 1) % segments)
+  }
+  function drift(center, radius) {
+    const r = radius * (pine ? 1.04 : plum ? .46 : .64)
+    const h = r * (pine ? weather(.31, .53) : weather(.36, .65))
+    const p = center.clone()
+    p.y += pine ? .097 : .037
+    mound(p, r, h, pine ? 11 : 7)
+    const sides = pine ? 3 : 2
+    for (let i = 0; i < sides; i++) {
+      const b = p.clone().addScaledVector(dir(i * 2.18 + weather(-.75, .75)), r * weather(.59, .89))
+      b.y += h * weather(-.28, .14)
+      mound(b, r * weather(.36, .62), h * weather(.39, .74), pine ? 6 : 5)
+    }
+  }
 
   // Transport an irregular ring along each branch. Fixed grooves continue
   // through the bends instead of starting over at every segment.
   function limb(points, radii, sides) {
+    if (points[0].y > .68) ridge(points, radii)
     let axis = V(1, 0, 0)
     const grooves = Array.from({ length: sides }, () => random(.7, 1.22))
     points.forEach((p, i) => {
@@ -161,21 +234,23 @@ export function makeTree(kind = 'gold', seed = 1) {
     })
   }
 
-  // Multiple overlapping, tilted leaf sprays give a crown depth from any view.
+  // Tilt each spray outwards. The lower anchor stays embedded in the snow.
   function canopy(center, radius, height, density) {
+    drift(center, radius)
     const accent = random(.84, 1.22)
     for (let i = 0; i < density; i++) {
       const a = random(0, turn), level = random(-.94, 1)
       const reach = Math.sqrt(random() * (1 - level * level))
-      const point = center.clone().addScaledVector(dir(a), radius * reach)
-      point.y += height * (level - reach * reach * .35)
+      const point = center.clone().addScaledVector(dir(a), radius * reach * (pine ? 1 : plum ? .31 : .4))
+      point.y += pine ? height * (level - reach * reach * .35) : height * .07 * level
       const angle = a + Math.PI / 2 + random(-.96, .96)
-      const tilt = pine ? random(.18, 1.09) : random(.23, 1.66)
-      const size = radius * random(.39, .69)
+      const tilt = pine ? random(.18, 1.09) : random(.47, 1.51)
+      const size = radius * (pine ? random(.47, .78) : random(.38, .69))
       const right = dir(angle).multiplyScalar(size)
       const up = dir(angle - Math.PI / 2).multiplyScalar(Math.cos(tilt))
       up.y = Math.sin(tilt)
       up.multiplyScalar(size * (pine ? .69 : 1.03))
+      if (!pine) point.addScaledVector(up, .69)
       const brightness = accent * random(.9, 1.15) * (1.12 + .35 * level + .13 * (point.y - 2.75))
       const tile = Math.floor(random(0, 4))
       const j = leaf.position.length / 3
@@ -194,7 +269,7 @@ export function makeTree(kind = 'gold', seed = 1) {
   const bend = dir(heading)
   function stem(t) {
     const sway = pine ? .42 * Math.sin(t * 9 - .7) + .27 + t * .24
-      : maple ? .45 * t + .17 * Math.sin(t * 7) : .16 * Math.sin(t * 6) + .14 * t
+      : plum ? .45 * t + .17 * Math.sin(t * 7) : .16 * Math.sin(t * 6) + .14 * t
     return V(0, 4.55 * t, 0).addScaledVector(bend, sway)
       .addScaledVector(dir(heading + Math.PI / 2), Math.sin(t * 11) * (pine ? .18 : .085))
   }
@@ -208,13 +283,13 @@ export function makeTree(kind = 'gold', seed = 1) {
     [.091, .115, .06, .004], 6)
   }
 
-  const count = pine ? 9 : 14
+  const count = pine ? 9 : 12
   for (let i = 0; i < count; i++) {
     const t = i / count
-    const start = stem((maple ? .19 : .25) + t * .63)
+    const start = stem((plum ? .19 : .25) + t * .63)
     const angle = heading + i * 2.4 + random(-.36, .36)
     const out = dir(angle), side = dir(angle + Math.PI / 2)
-    const span = 1.62 * (1 - Math.pow(t, maple ? 2.7 : 1.7) * .86) * random(.78, 1.03)
+    const span = 1.62 * (1 - Math.pow(t, plum ? 2.7 : 1.7) * .86) * random(.78, 1.03)
     const targetY = (pine ? 1.77 : 2.51) + t * (pine ? 2.82 : 1.94) + random(-.24, .24)
     const tip = start.clone().addScaledVector(out, span)
     tip.y = targetY
@@ -222,14 +297,14 @@ export function makeTree(kind = 'gold', seed = 1) {
     const path = [start]
     for (const fraction of [.21, .45, .68, .85]) {
       const p = start.clone().lerp(tip, fraction)
-      p.y += (pine ? -.18 : maple ? -.14 : .11) * Math.sin(fraction * Math.PI) + random(-.07, .07)
+      p.y += (pine ? -.18 : plum ? -.14 : .11) * Math.sin(fraction * Math.PI) + random(-.07, .07)
       path.push(p.addScaledVector(side, kink * Math.sin(fraction * Math.PI) + random(-.08, .08)))
     }
     path.push(tip)
     const scale = (1.08 - .64 * t) * (pine ? 1.34 : 1)
     limb(path, [.102, .078, .058, .044, .025, .009].map(r => r * scale), 7)
-    const cloud = random(.52, .72) * (1 - .22 * t)
-    canopy(tip, cloud, pine ? .17 : maple ? .34 : .49, pine ? 50 : 43)
+    const cloud = random(.52, .72) * (1 - .22 * t) * (pine ? 1.16 - .19 * t : 1)
+    canopy(tip, cloud, pine ? .17 : plum ? .34 : .49, pine ? 46 : 9)
     for (const sign of [-1, 1]) {
       const base = path[sign < 0 ? 2 : 3]
       const direction = dir(angle + sign * random(.58, 1.26))
@@ -239,19 +314,23 @@ export function makeTree(kind = 'gold', seed = 1) {
       elbow.y -= pine ? .11 : .04
       limb([base, elbow, end.clone().lerp(elbow, .38).addScaledVector(side, sign * .06), end],
         [.045 * scale, .03 * scale, .021 * scale, .006], 5)
-      canopy(end, cloud * .88, pine ? .14 : maple ? .28 : .37, pine ? 41 : 33)
+      canopy(end, cloud * .88, pine ? .14 : plum ? .28 : .37, pine ? 34 : 7)
     }
   }
-  canopy(stem(1), .62, pine ? .19 : .45, 54)
+  canopy(stem(1), pine ? .53 : .62, pine ? .19 : .45, pine ? 51 : 11)
 
-  for (const data of [wood, leaf]) {
+  if (!materials.has('snow')) materials.set('snow', new THREE.MeshLambertMaterial({
+    vertexColors: true, emissive: 0x1e3148, side: THREE.DoubleSide,
+  }))
+  for (const data of [wood, leaf, snow]) {
     const geometry = new THREE.BufferGeometry()
     for (const name of ['position', 'color', 'uv']) {
       if (data[name]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(data[name], name === 'uv' ? 2 : 3))
     }
     geometry.setIndex(data.index)
     geometry.computeVertexNormals()
-    const mesh = new THREE.Mesh(geometry, data === wood ? trunkMaterial() : canopyMaterial(kind))
+    const material = data === wood ? trunkMaterial() : data === snow ? materials.get('snow') : canopyMaterial(kind)
+    const mesh = new THREE.Mesh(geometry, material)
     mesh.receiveShadow = mesh.castShadow = true
     group.add(mesh)
   }

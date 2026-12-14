@@ -2,6 +2,7 @@ import * as T from 'three'
 import {createCurvedRoofGeometry} from './roof.ts'
 
 const v=(...p)=>new T.Vector3(...p)
+const snow=0xf2f9ff, frost=0xc9def0
 const pi=Math.PI, sides=[-1,1]
 const lacquer=0xa92f1e, crimson=0x802218, wood=0x50241d, dark=0x352425, gild=0xf5ba57, bronze=0xb57b38,
       teal=0x19605b, pine=0x1d3841, roof=0x315061, ivory=0xf2dcac, stone=0xbeb5a4
@@ -13,7 +14,7 @@ export function randomSeries(x){
 // railings share a single render pass and shadow pass.
 export function buildCourt(scene) {
   const rand=randomSeries(739)
-  const positions=[], normals=[], colors=[], indices=[]
+  let positions=[], normals=[], colors=[], indices=[]
   const cube=new T.BoxGeometry(), cyl=new T.CylinderGeometry(1,1,1,8), sphere=new T.SphereGeometry(1,10,7)
   const quat=new T.Quaternion(), m=new T.Matrix4(), n=new T.Matrix3(), a=v(), b=v(), c=new T.Color()
   const axis=v(0,1,0), unit=v(1,1,1)
@@ -68,6 +69,13 @@ export function buildCourt(scene) {
     // Relax the ridge and tighten the sweep of the four eaves.
     const point=(u,t,dy=0)=>v(x+u,y+heightAt(u,t)+dy,z+t)
     add(geometry,roof,x,y,z)
+    const ice=geometry.clone(), pos=ice.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const u=pos.getX(i), t=pos.getZ(i)
+      pos.setY(i,pos.getY(i)+.09+.012*Math.sin(3*t+u)+.008*Math.cos(12*u+t*4))
+    }
+    ice.computeVertexNormals()
+    add(ice,snow,x,y,z)
     const r=Math.max(.041,Math.min(.093,w*.013))
     for(const sign of sides){
       for(const front of [true,false]){
@@ -75,6 +83,7 @@ export function buildCourt(scene) {
         const at=(u,k,dy)=>front?point(u,sign*k,dy):point(sign*k,u,dy)
         const edge=Array.from({length:17},(_,i)=>at(along*(i/8-1),cross,-r*.76))
         polyline(edge,r*1.58,pine,22,7)
+        polyline(edge.map(p=>p.clone().add(v(0,r*1.58,0))),r*.84,snow,32,6)
         polyline(edge.map(p=>p.clone().add(v(0,-r*1.55,0))),r*.51,gild,24)
         polyline(edge.map(p=>p.clone().add(v(0,-r*2.64,0))),r*.8,crimson,24)
         if(!detail)continue
@@ -83,7 +92,11 @@ export function buildCourt(scene) {
           const u=along*((i+.5)*2/count-1)
           const low=front?D*Math.max(0,(Math.abs(u)-ridge)/(W-ridge)):ridge+(W-ridge)*Math.abs(u)/D
           const pts=Array.from({length:6},(_,k)=>at(u,low+(cross-low)*k/5,.01))
-          polyline(pts,.037,tint(0x436477,.4),7,4)
+          polyline(pts.map(p=>p.clone().add(v(0,.073,0))),.031,tint(0xe0edff,.14),7,4)
+          if(i%7===0 && w>6){
+            const q=pts.at(-1)
+            pillar(q.x,y+heightAt(q.x-x,q.z-z)-.39,q.z,.006,.32,frost,.041,5)
+          }
           const tile=pts[5]
           add(cyl,i%4===0?bronze:pine,tile.x,tile.y-.018,tile.z,v(.058,.095,.058),
             quat.setFromAxisAngle(front?v(1,0,0):v(0,0,1),pi/2))
@@ -94,7 +107,7 @@ export function buildCourt(scene) {
         const tip=pts.at(-1)
         pts.push(tip.clone().add(v(sign*.19,.19,sz*.19)))
         polyline(pts,r*1.52,0x274555,17)
-        polyline(pts.map(p=>p.clone().add(v(0,r*1.3,0))),r*.47,gild,17)
+        polyline(pts.map(p=>p.clone().add(v(0,r*1.42,0))),r*.69,snow,17)
         if(detail)for(let j=9;j<=11;j++){
           const p=pts[j], size=r*(1+(j-9)*.25)
           pillar(p.x,p.y+r,p.z,size,size*1.7,bronze,size*.43)
@@ -138,6 +151,7 @@ export function buildCourt(scene) {
   function rail(x,y,z,len,alongZ,count,red=false){
     const col=red?crimson:0xd7ccb4
     const at=(t,a,b)=>box(x+(alongZ?0:t),y+a,z+(alongZ?t:0),alongZ?b[1]:b[0],b[2],alongZ?b[0]:b[1],b[3])
+    at(0,.614,[len,.078,.139,snow])
     at(0,.52,[len,.125,.092,col])
     at(0,.16,[len,.083,.116,col])
     for(let i=0;i<=count;i++){
@@ -145,6 +159,7 @@ export function buildCourt(scene) {
       at(t,.31,[.137,.137,.68,col])
       at(t,.646,[.176,.176,.069,red?gild:ivory])
       at(t,.706,[.097,.097,.075,red?bronze:stone])
+      ball(x+(alongZ?0:t),y+.77,z+(alongZ?t:0),.122,.068,.122,snow)
       if(i<count)for(let j=1;j<4;j++)at(t+len*j/(4*count),.32,[.058,.057,.32,col])
     }
   }
@@ -152,7 +167,8 @@ export function buildCourt(scene) {
     for(let i=0;i<n;i++){
       const y=bottom+h*(1-i/n)
       box(x,(y+bottom)/2,z+i*.25,w,y-bottom,.26,tint(stone))
-      box(x,y-.03,z+i*.25,w+.05,.068,.31,ivory)
+      box(x,y-.03,z+i*.25,w+.05,.068,.31,0xcbd3d8)
+      for(const side of sides)ball(x+side*(w*.5-.18),y+.012,z+i*.25,w*(.06+.023*Math.sin(i)),.054,.15,snow)
     }
     for(const s of sides){
       const xx=x+s*w*.5
@@ -174,7 +190,7 @@ export function buildCourt(scene) {
       box(x,y+h-.05,zz,w+.42,.11,.27,lacquer)
       for(let i=0;i<=bays;i++){
         const xx=x+(i/bays-.5)*w
-        const r=w>5?.145:.106
+        const r=w>5?.18:.106
         pillar(xx,y,zz,r*1.29,.21,stone)
         pillar(xx,y+.17,zz,r,h-.36,lacquer)
         for(const o of [.232,h-.53,h-.445])pillar(xx,y+o,zz,r*1.08,.045,gild)
@@ -185,11 +201,22 @@ export function buildCourt(scene) {
         box(xx+b/2,y+h-.25,zz,.117,.12,.305,ivory,pi/4)
         if(!open){
           const xm=xx+b/2,zw=zz-sz*.22
+          if(i===(bays-1)/2&&sz===1){
+            // Leave the whole centre bay open. The two leaves fold inwards.
+            for(const s of sides){
+              const u=xm+s*(b/2-.045)
+              box(u,y+h*.42,zw-b*.235,.075,h*.84,b*.47,wood)
+              for(let j=0;j<3;j++)for(let k=0;k<7;k++)
+                ball(u-s*.044,y+.23+k*h*.11,zw-b*(.09+j*.135),.022,.028,.028,gild)
+              for(let j=0;j<4;j++)box(u,y+.08+j*h*.258,zw-b*.235,.09,.065,b*.47,bronze)
+            }
+            box(xm,y+.024,zw,b,.048,.235,bronze)
+            box(xm,y+h-.505,zw,b,.19,.24,wood)
+            continue
+          }
           box(xm,y+(h-.33)/2,zw,b,h-.33,.17,wood)
-          const door=i===(bays-1)/2&&sz===1
-          if(door)box(xm,y+h*.425,zw+.11,b*.93,h*.813,.09,0x281c1c)
           for(const s of sides){
-            const xf=xm+s*b*(door?.395:.23),a=b*(door?.18:.43)
+            const xf=xm+s*b*.23,a=b*.43
             box(xf,y+h*.39,zw+.16,a,h*.78,.09,crimson)
             box(xf,y+h*.512,zw+.21,a*.86,h*.43,.028,0xf6ae51)
             for(let l=-2;l<=2;l++)box(xf+l*a*.15,y+h*.512,zw+.236,.023,h*.45,.022,wood)
@@ -203,8 +230,8 @@ export function buildCourt(scene) {
       const xx=x+s*w*.5
       if(!open)box(xx,y+h*.44,z,.17,h*.88,d,crimson)
       box(xx,y+h-.21,z,.26,.36,d+.4,teal)
-      for(let i=1;i<=2;i++){
-        const zz=z+d*(i/3-.5)
+      for(let i=1;i<=(w>9?3:2);i++){
+        const zz=z+d*(i/(w>9?4:3)-.5)
         pillar(xx,y,zz,.11,h,lacquer)
         bracket(xx,y+h-.1,zz,.94)
       }
@@ -214,24 +241,32 @@ export function buildCourt(scene) {
 
 
   // Mountain monastery. The side halls stay distinct at a small scale.
-  platform(0,-3.35,1,9.5,6.35)
+  // Seven bays, four spans in depth and three eaves, after Lingyin's main hall.
+  platform(0,-6.41,1,11.58,12.47)
   steps(0,-.09,3.85,1,6)
-  frame(0,-3.4,1,7.35,4.3,2.7,5)
-  canopy(0,3.78,-3.4,10.65,6.95,1.77,.49)
-  frame(0,-3.4,4.35,6.08,3.28,1.18,5,true)
-  box(0,5,-3.4,6.16,1.1,3.28,crimson)
-  canopy(0,5.57,-3.4,8.8,5.58,1.86,.43)
-  sign(0,3.24,-.86,2.06,.77,'重置寺')
+  frame(0,-6.45,1,10.5,10.4,5.45,7)
+  canopy(0,6.53,-6.45,13.18,13.04,2.02,.57)
+  for(const [y,w,d,r] of [[7.03,9.36,8.92,1.87],[8.61,8.22,7.43,2.4]]){
+    frame(0,-6.45,y,w,d,1.44,7,true)
+    box(0,y+.69,-6.45,w,1.34,d,crimson)
+    for(let j=-3;j<=3;j++){
+      const x=j*w/7
+      box(x,y+.54,-6.45+d/2,w/9,.65,.04,wood)
+      for(let k=-3;k<=3;k++)box(x+k*w/76,y+.54,-6.41+d/2,w/113,.51,.044,0xffb557)
+    }
+    canopy(0,y+1.5,-6.45,w+2.5,d+2.02,r,.55)
+  }
+  sign(0,5.48,-.86,2.96,1.07,'重置寺')
   for(const s of sides){
-    for(const k of [1.35,2.8,3.82])lantern(s*k,3.56,-.96,k===1.35?1.28:.92)
-    lantern(s*3.7,5.44,-1.4,.69)
-    rail(s*3.45,1,-.32,2.58,false,4)
-    rail(s*4.57,1,-3.46,6.27,true,7)
+    for(const k of [1.59,3.15,4.66])lantern(s*k,5.26,-.93,k===1.59?1.78:1.24)
+    rail(s*3.98,1,-.32,3.55,false,5)
+    rail(s*5.63,1,-5.84,10.87,true,12)
     const x=s*7.88,z=.32
     platform(x,z,.57,4.13,4.16)
     steps(x,2.51,2.1,.57,3)
     frame(x,z,.57,3.04,3.02,2.53,s<0?1:3,s<0)
     if(s<0){
+      const z=-.05
       lathe(x,.94,z,[[.84,0],[.85,.095],[.77,.19],[.67,.52],[.63,1.45],[.52,1.63],[.31,1.76],[0,1.79]],0xbb8739)
       for(const [y,r] of [[1.05,.86],[1.27,.755],[1.39,.73],[2.18,.67],[2.27,.67],[2.48,.605]])pillar(x,y,z,r,.046,gild,r,24)
       for(let i=0;i<14;i++){
@@ -249,10 +284,10 @@ export function buildCourt(scene) {
         }
       }
       pillar(x,2.7,z,.114,.57,wood)
-      bar(v(x-.95,1.36,z+1.11),v(x+.95,1.36,z+1.11),.138,wood)
+      bar(v(x-.95,1.36,z-.91),v(x+.95,1.36,z-.91),.138,wood)
       for(const o of [-.67,.67]){
-        pillar(x+o,1.37,z+1.1,.014,1.84,bronze)
-        bar(v(x+o,1.36,z+1.11),v(x+o+.08,1.36,z+1.11),.145,gild)
+        pillar(x+o,1.37,z-.91,.014,1.84,bronze)
+        bar(v(x+o,1.36,z-.91),v(x+o+.08,1.36,z-.91),.145,gild)
       }
     }
     canopy(x,3.19,z,5.28,5.15,1.3,.33,true)
@@ -264,6 +299,7 @@ export function buildCourt(scene) {
     // Stone parapets keep the courtyard open to the sky.
     rail(s*6.47,.015,4.28,9.45,false,10)
     rail(s*11.13,.015,-1.8,12.14,true,13)
+    box(s*8.27,2.24,-6.56,7.85,.14,.78,snow)
     box(s*8.27,1,-6.56,7.8,2,.35,lacquer)
     box(s*8.27,2.02,-6.56,7.87,.22,.67,pine)
     for(let j=0;j<31;j++)box(s*(4.42+j*.254),2.15,-6.56,.072,.065,.74,roof)
@@ -279,13 +315,13 @@ export function buildCourt(scene) {
     canopy(x,i*1.52+1.21,z,w+1.63,w+1.63,1.11,.31,true,0)
   }
   const rocks=new T.DodecahedronGeometry(1,0)
-  box(0,-.6,-2,22.6,1.18,13.1,0xa39e8d)
+  box(0,-.6,-2,22.6,1.18,13.1,0x798ca4)
   for(let i=-10;i<=10;i++)for(let j=-7;j<5;j++){
-    const col=Math.abs(i)<=1?0xe3d0ae:0xc0b49e
-    box(i*1.067,-.055,(j-.47)*.99,1.052,.11,.97,tint(col,.228))
+    const col=Math.abs(i)<=1?0xbfc6d1:0xcbdbea
+    box(i*1.067,-.055,(j-.47)*.99,1.052,.11,.97,tint(col,.14))
   }
   for(const s of sides){
-    box(s*1.68,.006,1.96,.12,.04,5.14,ivory)
+    box(s*1.68,.006,1.96,.12,.04,5.14,snow)
     for(let i=0;i<46;i++){
       const x=s*(2.08+rand()*10),z=4.57+rand()*.66
       add(rocks,tint(0x777668,.6),x,-.64,z,v(.68*rand()+.11,.25+rand()*.4,.55),quat.setFromAxisAngle(axis,i))
@@ -293,26 +329,28 @@ export function buildCourt(scene) {
     for(let j=0;j<50;j++){
       const x=s*(11.07+rand()*3.2),z=rand()*16.8-11.55
       add(rocks,tint(0x545952,.45),x,-.47,z,v(1+rand(),rand()*2.02+.66,1.15),quat.setFromAxisAngle(axis,j))
-      if(j%3)ball(x,.8,z,.85,.75,.84,tint(0x778039,.57))
+      if(j%3)ball(x,.8,z,.85,.75,.84,tint(frost,.57))
     }
-    for(const [x,z,k] of [[4.56,.88,1.3],[9.15,-3.9,1.64],[10.28,3.35,.77],[2.61,3.32,.88]]){
+    for(const [x,z,k] of [[4.56,.88,1.3],[9.15,-3.9,1.64],[10.28,3.35,.77],[3.32,1.85,.6]]){
       for(let i=0;i<8;i++){
         const r=rand()*.42+.17
-        add(rocks,tint(i<5?0x68734b:0x4b6841,.7),s*x+(rand()-.5)*1.72,.089,z+(rand()-.5)*.81,v(r*k,r*.85*k,r*k))
+        add(rocks,tint(i<5?0xe4f3ff:0x8eb1c2,.7),s*x+(rand()-.5)*1.72,.089,z+(rand()-.5)*.81,v(r*k,r*.85*k,r*k))
       }
     }
-    for(let i=0;i<175;i++){
-      const x=s*(rand()*10.5+.3)
-      box(x,.022,rand()*5.4-1.1,.06,.014,rand()*.085+.04,tint(rand()>.26?0xffba24:0xad491c,.6),rand()*pi)
+    for(let i=0;i<42;i++){
+      const x=s*(rand()*9.15+1.9)
+      ball(x,.02,4.26-rand()*.26,rand()*.54+.28,rand()*.11+.04,rand()*.34+.16,snow)
+      ball(x,.022,rand()*.87+.34,rand()*.68+.3,rand()*.19+.11,rand()*.39+.35,snow)
     }
   }
   // Stone lights, bronze incense burner and wish ribbons.
   function lamp(x,z){
+    ball(x,1.19,z,.32,.15,.32,snow)
     for (const [y,r,h,col,t] of [[0,.28,.15,stone,.205],[.14,.14,.46,ivory,.1],[.6,.15,.14,stone,.27],[.73,.24,.31,0xffbd4f,.19],[1.04,.34,.23,pine,.06],[1.25,.09,.16,bronze,.018]])pillar(x,y,z,r,h,col,t,6)
     for(const s of sides)pillar(x+.136*s,.723,z+.156,.021,.34,wood)
   }
   for(const s of sides){
-    lamp(2.23*s,1.48);lamp(4.85*s,3.92)
+    lamp(2.23*s,1.48);lamp(4.85*s,4.02)
     for(let i=0;i<11;i++){
       const x=4.38*s+(rand()-.5)*2.58,y=2.23+rand()*1.2,z=.99+rand()*.95
       pillar(x,y,z,.01,.76,gild)
@@ -320,58 +358,64 @@ export function buildCourt(scene) {
       box(x,y-.145,z+.022,.041,.181,.011,ivory)
     }
   }
-  pillar(0,0,2.76,.69,.144,stone,.67,16)
-  for(const s of sides)for(const f of sides)pillar(.25*s,.13,2.76+.25*f,.061,.35,bronze,.085)
-  lathe(0,.33,2.76,[[0,0],[.42,.09],[.59,.25],[.58,.42],[.5,.55],[.62,.59],[.62,.67],[.5,.68],[.49,.59],[0,.6]],0x53614a)
-  pillar(0,.91,2.76,.64,.053,gild,.64,20)
-  for(const s of sides)polyline([v(.54*s,.57,2.76),v(.78*s,.79,2.76),v(.76*s,1.04,2.76),v(.54*s,.96,2.76)],.049,bronze)
-  for(let i=-2;i<3;i++){
-    pillar(i*.07,.99,2.76,.016,.34+Math.cos(i)*.105,crimson)
-    ball(i*.07,1.33+Math.cos(i)*.105,2.76,.026,.026,.026,0xffb139)
+  pillar(-2.68,0,2.32,.69,.144,stone,.67,16)
+  for(const s of sides)for(const f of sides)pillar(-2.68+.25*s,.13,2.32+.25*f,.061,.35,bronze,.085)
+  lathe(-2.68,.33,2.32,[[0,0],[.42,.09],[.59,.25],[.58,.42],[.5,.55],[.62,.59],[.62,.67],[.5,.68],[.49,.59],[0,.6]],0x53614a)
+  pillar(-2.68,.91,2.32,.64,.053,gild,.64,20)
+  for(const s of sides)polyline([v(-2.68+.54*s,.57,2.32),v(-2.68+.78*s,.79,2.32),v(-2.68+.76*s,1.04,2.32),v(-2.68+.54*s,.96,2.32)],.049,bronze)
+  for(let i=0;i<20;i++){
+    const a=i*pi/10
+    ball(-2.68+.568*Math.sin(a),.62,2.32+.568*Math.cos(a),.06,.061,.061,gild)
   }
   // Arched bridge over the lotus pond
   const arch=t=>v(0,.59*Math.sin(t*pi)-.025,4.33+t*7.67)
   for(let i=0;i<24;i++){
     const p=arch((i+.5)/24)
-    add(cube,tint(0xb07a45),0,p.y-.077,p.z,v(3.29,.166,.321),quat.setFromAxisAngle(v(1,0,0),-.242*Math.cos(pi*i/24)))
+    for(const s of sides)ball(1.47*s,p.y,p.z,.23+rand()*.29,.045+rand()*.086,.34,snow)
+    add(cube,tint(0x946868),0,p.y-.077,p.z,v(3.29,.166,.321),quat.setFromAxisAngle(v(1,0,0),-.242*Math.cos(pi*i/24)))
   }
   for(const s of sides){
     for(let i=0;i<=8;i++){
       const p=arch(i/8)
       pillar(1.51*s,p.y-.32,p.z,.084,1.21,lacquer)
+      ball(s*1.51,p.y+1,p.z,.133,.077,.13,snow)
       ball(s*1.51,p.y+.89,p.z,.102,.14,.102,gild)
     }
     for(const h of [-.185,.31,.75]){
       const pts=Array.from({length:11},(_,i)=>arch(i/10).add(v(s*1.51,h,0)))
       polyline(pts,h<0?.18:.073,lacquer,25)
-      if(h>.5)polyline(pts.map(p=>p.clone().add(v(0,.066,0))),.029,gild,24)
+      if(h>.5)polyline(pts.map(p=>p.clone().add(v(0,.079,0))),.063,snow,24)
     }
   }
-  for(let i=0;i<38;i++){
-    const x=(2.84+rand()*8)*(i%2?-1:1),z=5.37+rand()*3.88,r=rand()*.22+.095
-    pillar(x,-.546,z,r,.016,tint(0x548051,.65),r)
-    if(i%4===0)for(let j=0;j<6;j++)ball(x+Math.sin(j*1.05)*.07,-.457,z+Math.cos(j*1.05)*.07,.059,rand()*.115+.045,.057,0xff938b)
+  for(const s of sides)for(let i=0;i<62;i++){
+    const x=s*(2.8+rand()*11),z=i%2?11.91:4.56
+    ball(x,-.534,z,.28+rand()*.92,.157+rand()*.31,.54+rand()*.9,tint(snow))
   }
   // The south approach continues to the near shore on tall screens.
-  box(0,-.4,18.43,34,.71,12.88,0x748256)
-  for(let i=-2;i<=2;i++)for(let j=0;j<13;j++)box(i*.87,-.04,12.48+j*.97,.85,.08,.948,tint(0xc1b399,.34))
+  box(0,-.4,18.43,34,.71,12.88,frost)
+  for(let i=-2;i<=2;i++)for(let j=0;j<13;j++)box(i*.87,-.04,12.48+j*.97,.85,.08,.948,tint(0xc3d1e2,.34))
   for(const s of sides){
     lamp(2.22*s,12.51)
     rail(2.15*s,0,14.85,3.67,true,5)
     for(let i=0;i<42;i++){
       const x=s*(1.98+rand()*11),z=12.02+rand()*1.26
-      add(rocks,tint(i%3?0x607143:0x80867c,.59),x,-.21,z,v(.32+rand()*.52,rand()*.81+.13,.6),quat.setFromAxisAngle(axis,i))
+      add(rocks,tint(i%3?snow:0x838997,.59),x,-.21,z,v(.32+rand()*.52,rand()*.81+.13,.6),quat.setFromAxisAngle(axis,i))
     }
   }
   // Static temple and surrounding terraces
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  g.setIndex(indices)
-  const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  mesh.castShadow=mesh.receiveShadow=true
-  scene.add(mesh)
+  function batch(){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    g.setIndex(indices)
+    const mesh=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+    mesh.castShadow=mesh.receiveShadow=true
+    scene.add(mesh)
+    positions=[]; normals=[]; colors=[]; indices=[]
+    return mesh
+  }
+  batch()
   for(const {x,y,z,w,h,words} of signs){
     const canvas=document.createElement('canvas')
     canvas.width=512;canvas.height=186
@@ -386,5 +430,10 @@ export function buildCourt(scene) {
     paint(); document.fonts.load('146px TempleBrush',words).then(paint)
     const plaque=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true}))
     plaque.position.set(x,y,z);scene.add(plaque)
+  }
+  // Keep the much finer details out of the first overview render.
+  return function detail(build){
+    build({box,ball,pillar,bar,polyline,lathe,lantern,bracket,canopy,add})
+    return batch()
   }
 }
