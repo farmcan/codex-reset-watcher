@@ -128,8 +128,8 @@ html[lang=en] .inscription h1 span{font:16px TempleBrush;margin-left:12px}
 }
 @media(max-aspect-ratio:1/1){
   .garden{background-image:url('courtyard-mobile.webp')}
-  .inscription{top:12vh;top:12dvh}
-  .inscription h1{font-size:clamp(56px,8.7vh,105px)}
+  .inscription{top:10vh;top:max(57px,10dvh)}
+  .inscription h1{font-size:clamp(44px,8.3dvh,105px)}
   .pins [data-open=subscribe]{left:15%;top:48%}
   .pins [data-open=history]{left:85%;top:48%}
   #monastery .pins [data-open=wish]{top:39%}

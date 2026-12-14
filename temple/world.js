@@ -148,7 +148,10 @@ export function startWorld({canvas,sky,spots,activate,app,tap,exit}){
     const aspect=width/height
     base=Math.max(39.6,Math.min(43,53.5/aspect))
     camera.aspect=aspect
-    camera.fov=aspect<1?2*Math.atan(11.85/(base*aspect))*180/Math.PI:32
+    // Browser bars shorten the visible iPhone viewport. Keep enough sky for
+    // both status lines even on short portrait screens and square tablets.
+    const portraitWidth=Math.max(11.85,aspect*25.9)
+    camera.fov=aspect<1?2*Math.atan(portraitWidth/(base*aspect))*180/Math.PI:32
     if(aspect<1){home.tilt=.49;home.angle=.03;home.y=4.03}
     else {home.tilt=.223;home.angle=.066;home.y=7.54}
     if(focused)focus(focused)
