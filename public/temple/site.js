@@ -31,28 +31,15 @@ const icon = key => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path
 const jump = (key, label=titles[key]) => '<button data-open="'+key+'">'+icon(key)+'<span>'+label+'</span></button>'
 const ctl = (key, name, title) => '<button data-act="'+key+'" title="'+title+'" aria-label="'+title+'">'+icon(name)+'</button>'
 const edition = new URLSearchParams(location.search).get('view')
-function chooseTemple(){
-  let preference
-  try{
-    preference=localStorage.getItem('watcher-view')
-    if(['temple','classic'].includes(edition)) localStorage.setItem('watcher-view',edition)
-  }catch{ /* explicit links also work without storage */ }
-  return (edition || preference) !== 'classic'
-}
+// The preview is URL-only. Ignore saved watcher-view values from earlier releases.
 function bindSwitch(link,value){
-  // A user can leave the destination before its deferred modules finish loading.
-  // Persist on the original click as well as when opening an explicit URL.
-  link.addEventListener('click',()=>{
-    try{localStorage.setItem('watcher-view',value)}catch{}
-  })
-
   const url = new URL(location.href)
   url.searchParams.set('view',value)
   url.hash=''
   link.href=url.href
 }
 bindSwitch($('#enter-temple'),'temple')
-if(chooseTemple()) mount()
+if(edition==='temple') mount()
 else document.documentElement.classList.add('classic')
 
 function mount(){
@@ -138,6 +125,8 @@ function mount(){
       </div>
     </div>`
   bindSwitch($('#to-classic',app),'classic')
+  const language=$('.temple-lang',app)
+  language.search=location.search
   document.body.append(app)
   const modal=$('dialog',app),body=$('#room-body',app),strike=$('#strike',app)
   document.documentElement.classList.add('temple')

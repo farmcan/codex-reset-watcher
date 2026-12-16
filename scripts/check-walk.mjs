@@ -201,6 +201,7 @@ async function check(mobile) {
 
   try {
     const url = new URL(origin)
+    url.searchParams.set('view','temple')
     url.hash = mobile ? 'walk' : ''
     await page.goto(url.href, {waitUntil: 'domcontentloaded'})
     await visible('#monastery.live')

@@ -2,7 +2,7 @@
 
 [进入寺院](https://resetcat.pages.dev/?view=temple) · [钟楼](https://resetcat.pages.dev/?view=temple#subscribe) · [旧版](https://resetcat.pages.dev/?view=classic) · [English](https://resetcat.pages.dev/en/?view=temple)
 
-首页默认展示重置寺，两个版本的顶部都有切换入口。显式链接覆盖浏览器偏好。禁用本地存储时，仍可用链接切换。停用 JavaScript 时保留原来的文档。浏览器不能创建 WebGL 上下文时使用本项目渲染的静帧，按钮仍可用。
+中英文首页默认展示经典看板。点击「3D 预览」或打开带 `?view=temple` 的链接可以进入重置寺。预览时切换语言会保留当前版本，点「旧版」即可返回看板。普通链接始终打开看板，即使浏览器以前记住了新版。停用 JavaScript 时保留原来的文档。浏览器不能创建 WebGL 上下文时使用本项目渲染的静帧，按钮仍可用。
 
 - 大殿可敲木鱼，左上角小猫仍可甩鞭。木鱼与小猫每次各记一愿，上一次香记十愿。三者共用求重置计数，不触发个人用卡。静音与暂停动画各自独立。
 - 钟楼沿用原来各平台的邀请、二维码及 RSS。打开钟楼时有提示音，真正的订阅要在平台完成。个人 DING 范围仍由服务端配置决定。站内音效只在网页打开且浏览器允许播放时生效。

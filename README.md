@@ -27,11 +27,11 @@
 
 </details>
 
-## 重置寺
+## 重置寺预览
 
 [打开 3D 寺院](https://resetcat.pages.dev/?view=temple) · [旧版看板](https://resetcat.pages.dev/?view=classic) · [操作与建模参考](docs/reset-temple.md)
 
-[从雪桥出发](https://resetcat.pages.dev/?view=temple#walk)，跟着红披风旅人走进大殿。可以找知客僧带路，也可以在全景点[赏檐](https://resetcat.pages.dev/?view=temple#roof)。大殿里能敲木鱼、看祈福牌、在莲纹砖底留名。院里上一次香，等于敲十次木鱼。钟楼接收提醒，藏经阁看原帖。右上角一键切换版本，浏览器会记住选择。
+[从雪桥出发](https://resetcat.pages.dev/?view=temple#walk)，跟着红披风旅人走进大殿。可以找知客僧带路，也可以在全景点[赏檐](https://resetcat.pages.dev/?view=temple#roof)。大殿里能敲木鱼、看祈福牌、在莲纹砖底留名。院里上一次香，等于敲十次木鱼。钟楼接收提醒，藏经阁看原帖。首页默认打开经典看板。点右上角「3D 预览」进入重置寺，点「旧版」返回。
 
 ## 直接使用
 
